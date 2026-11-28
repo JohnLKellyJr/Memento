@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Memento</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Memento">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#080808">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=EB+Garamond:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm and serious
+   IDEA a Stoic's pocket notebook: black page, copper ink
+   PICTURE the launch quote, then today's practice list
+   COLOUR ground #080808, ink #EDE7DD, copper #C8875A, gold #D9B57A
+   TYPE Cormorant Garamond headings + EB Garamond text
+   LAYOUT one phone column, max 480px, bottom tab bar */
+:root{color-scheme:dark;--bg:#080808;--ink:#EDE7DD;--mute:#9A9389;--soft:#D8D1C6;--line:#1E1C1A;--cu:#C8875A;--au:#D9B57A;--field:#121110}
+*{box-sizing:border-box;min-width:0}
+html,body,#root{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 'EB Garamond',Georgia,serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+a{color:var(--cu)}
+.app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+.screen{flex:1;padding:calc(env(safe-area-inset-top,0px) + 40px) max(24px,env(safe-area-inset-right,0px)) 110px max(24px,env(safe-area-inset-left,0px))}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:34px;line-height:1.12;margin:0}
+h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:24px;line-height:1.2;margin:0}
+.label{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.label.cu{color:var(--cu)}
+.mute{color:var(--mute)}
+.stack{display:flex;flex-direction:column;gap:20px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;cursor:pointer;color:var(--ink)}
+.list{display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.sub{font-size:15px;color:var(--mute)}
+.go{font-size:15px;color:var(--cu);white-space:nowrap}
+.bar{height:3px;border-radius:2px;background:var(--line)}
+.bar>i{display:block;height:3px;border-radius:2px;background:var(--cu)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:52px;border-radius:26px;border:0;background:var(--cu);color:#120C07;font-size:17px;font-weight:500;cursor:pointer}
+.btn.line{background:transparent;border:1px solid var(--cu);color:var(--cu)}
+.btn:disabled{opacity:.45}
+.link{background:none;border:0;padding:10px 0;color:var(--mute);font-size:16px;cursor:pointer}
+.link.cu{color:var(--cu)}
+textarea,input[type=text]{width:100%;background:transparent;border:0;border-bottom:1px solid #3A2C22;padding:6px 0 10px;font-size:18px;line-height:1.45;resize:none;outline:none}
+textarea:focus,input[type=text]:focus{border-bottom-color:var(--cu)}
+textarea::placeholder,input::placeholder{color:#5E5850}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:15px;color:var(--mute)}
+.quote{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;font-size:clamp(28px,8vw,36px);line-height:1.22;margin:0}
+.launch{min-height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 64px) 32px calc(env(safe-area-inset-bottom,0px) + 40px);max-width:480px;margin:0 auto}
+.rule{width:32px;height:1px;background:var(--cu)}
+.dots{display:flex;gap:8px}
+.dot{width:26px;height:26px;border-radius:13px;border:0;padding:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.dot i{display:block;width:12px;height:12px;border-radius:6px;background:var(--line)}
+.dot.done i{background:var(--cu)}
+.dot.rest i{background:transparent;border:1px solid #4A423C}
+.dot.today i{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--au)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #2A2420;border-radius:22px;padding:3px}
+.seg button{height:38px;border-radius:19px;border:0;background:transparent;color:var(--mute);font-size:16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#1E1A17;color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.steps i{height:3px;background:var(--line)}
+.steps i.on{background:var(--cu)}
+.prose p{margin:0 0 14px;color:var(--soft)}
+.ev{color:var(--cu);font-size:15px;line-height:1.45}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 10px)}
+nav .in{max-width:480px;margin:0 auto;display:flex;justify-content:space-around}
+nav button{background:none;border:0;padding:10px 4px;font-size:14px;color:var(--mute);cursor:pointer}
+nav button[aria-current=page]{color:var(--cu)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 80px);background:#1E1A17;border:1px solid #3A2C22;padding:8px 16px;border-radius:20px;font-size:15px}
+.entry{padding:14px 0;border-top:1px solid var(--line)}
+.entry .t{white-space:pre-wrap;color:var(--soft);font-size:17px}
+.small{font-size:15px}
+</style>
+
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+{
+const QUOTES = [
+  ["It is not death that a man should fear, but he should fear never beginning to live.","Marcus Aurelius"],
+  ["Fortune favours the bold.","Latin proverb"],
+  ["You don't rise to your goals, you fall to your standards.","Modern saying"],
+  ["You do not fear death. You think this makes you strong. It makes you weak.","The Dark Knight Rises"],
+  ["The impediment to action advances action. What stands in the way becomes the way.","Marcus Aurelius"],
+  ["Waste no more time arguing about what a good man should be. Be one.","Marcus Aurelius"],
+  ["You could leave life right now. Let that determine what you do and say and think.","Marcus Aurelius"],
+  ["You have power over your mind, not outside events. Realise this, and you will find strength.","Marcus Aurelius"],
+  ["It is not that we have a short time to live, but that we waste a lot of it.","Seneca"],
+  ["While we are postponing, life speeds by.","Seneca"],
+  ["We suffer more often in imagination than in reality.","Seneca"],
+  ["Luck is what happens when preparation meets opportunity.","Seneca"],
+  ["First say to yourself what you would be; and then do what you have to do.","Epictetus"],
+  ["How long are you going to wait before you demand the best for yourself?","Epictetus"],
+  ["Difficulties are things that show what men are.","Epictetus"],
+  ["No man is free who is not master of himself.","Epictetus"],
+  ["Memento mori. Remember you will die.","Stoic maxim"],
+  ["We are what we repeatedly do. Excellence, then, is not an act, but a habit.","Will Durant"],
+  ["He who has a why to live can bear almost any how.","Friedrich Nietzsche"],
+  ["The man who moves a mountain begins by carrying away small stones.","Confucius"],
+  ["The cave you fear to enter holds the treasure you seek.","Joseph Campbell"],
+  ["Discipline equals freedom.","Jocko Willink"]
+];
+
+const LESSONS = [
+  {t:"Your brain is built to change", p:["Your brain is not fixed. Every time you think, feel or act in a certain way, the connections involved get used, and connections that get used get stronger. This is neuroplasticity.","It works in both directions. Habits you repeat get easier, and patterns you stop feeding slowly weaken.","That's why this app asks for small daily practice rather than big one-off insights."], k:"Whatever you repeat, you strengthen."},
+  {t:"Why repetition rewires you", p:["Each time you repeat an action in the same situation, the link between that cue and that action gets a little stronger. Neurons that fire together wire together.","At first a new habit takes willpower. With enough repetitions, the cue starts the action on its own.","In one study of 82 people, that took 66 days on average, anywhere from 18 to 254."], k:"Same cue, same action, most days."},
+  {t:"Why picturing only success backfires", p:["Daydreaming about the finish line feels great, and that's the problem. A vivid fantasy can feel like you've already arrived, which lowers the energy to act.","In studies by Gabriele Oettingen, people with the most positive fantasies about a job search sent fewer applications and got fewer offers. People who simply expected to do well did better.","So the app always pairs your dream with an obstacle and a plan."], k:"Dream, then picture what's in the way."},
+  {t:"Turn obstacles into triggers", p:["An if-then plan links a moment to an action: if this happens, then I'll do that. Once it's set, the moment does the deciding for you.","You can aim the same tool at your obstacles: if I feel flat after work, then I put my gym clothes on anyway.","Across 94 studies, if-then plans had a medium-to-large effect on reaching goals."], k:"Decide now, so you don't have to decide later."},
+  {t:"Identity follows evidence", p:["Repeating affirmations you don't believe can backfire. In one study, people with low self-esteem felt worse after repeating \"I am a lovable person\".","What works better is evidence. Each time you act like the person you want to be, you collect proof your brain can accept.","That's what the identity log is for: every entry is a vote for who you're becoming."], k:"Don't claim it. Prove it, one action at a time."},
+  {t:"Why one missed day doesn't matter", p:["Many habit apps reset your streak to zero. The research doesn't support that.","In the habit study, missing a single day had little effect on how automatic a habit became. What matters is the overall pattern.","So this app gives you rest days. Miss one, and just carry on tomorrow."], k:"Never miss twice is a good rule. Starting over is not."}
+];
+
+const SCIENCE = [
+  {n:"Guided WOOP", i:"picturing only success, or \"manifesting\"", w:"Picturing only the reward feels like you've already arrived, which drains the drive to act. WOOP pairs the dream with your main obstacle and a plan, so when the obstacle shows up, your response is already decided.", e:"21 studies, 15,907 people: a small-to-medium boost to reaching goals. In separate studies, people who only fantasised got fewer job offers and lower salaries."},
+  {n:"If-then plans", i:"relying on motivation or willpower", w:"Motivation rises and falls. Tying an action to a cue already in your day hands the decision to that moment, so the action starts with less effort.", e:"94 studies, over 8,000 people: a medium-to-large effect on reaching goals, one of the strongest in this field."},
+  {n:"A forgiving streak", i:"\"21 days to form a habit\" and streaks that reset to zero", w:"Habits become automatic gradually, and slower than the 21-day myth. One missed day barely changes the curve, so there's no reason to start over.", e:"In a study of 82 people, habits took 66 days on average, anywhere from 18 to 254."},
+  {n:"Best Possible Self", i:"gratitude lists on their own", w:"Writing in detail about a realistic best future makes it feel reachable, which lifts optimism and mood. Gratitude helps, but less than its reputation suggests.", e:"29 studies: clear gains in optimism and positive mood. Gratitude across 27 studies: small effects."},
+  {n:"Identity log", i:"repeating affirmations like \"I am unstoppable\"", w:"A statement you don't believe reminds you of the gap. Logging real actions gives your brain proof, and identity follows the evidence.", e:"People with low self-esteem felt worse after repeating \"I am a lovable person\". People with high self-esteem felt slightly better."},
+  {n:"Brain lessons", i:"growth mindset slogans", w:"Knowing your brain can change is motivating, but knowing alone changes little. Repetition is what rewires you, so lessons point back to practice.", e:"63 studies of growth mindset programmes: a tiny average effect on achievement."}
+];
+
+const WOOP_STEPS = [
+  {k:"wish", t:"What do you want most right now?", h:"Pick something challenging but possible in the next few weeks. Write it in a few words."},
+  {k:"outcome", t:"What would be the best thing about achieving it?", h:"Close your eyes and picture it as vividly as you can. How does it feel? Then write it down."},
+  {k:"obstacle", t:"What inside you is most likely to get in the way?", h:"Not the weather or other people. A feeling, habit or excuse of yours. Picture the moment it happens, as clearly as the outcome."},
+  {k:"plan", t:"If that obstacle shows up, what will you do?", h:"Write it as: if [obstacle], then I will [action]."}
+];
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const dkey = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today = () => dkey(new Date());
+const uid = () => Math.random().toString(36).slice(2,10);
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+function weekDates(){
+  const now = new Date(); const dow = (now.getDay()+6)%7;
+  const mon = new Date(now); mon.setDate(now.getDate()-dow);
+  return [...Array(7)].map((_,i)=>{const d=new Date(mon); d.setDate(mon.getDate()+i); return dkey(d);});
+}
+
+const EMPTY = {v:1, start:null, identity:"", habits:[], evidence:[], journal:[], woops:[], lessonsRead:[], woopDraft:null};
+let S = JSON.parse(JSON.stringify(EMPTY));
+let view = "launch", sub = {};
+const quote = QUOTES[Math.floor(Math.random()*QUOTES.length)];
+
+function loadLocal(){ try { const r = localStorage.getItem("memento"); if (r) return JSON.parse(r); } catch(e){} return null; }
+function saveLocal(){ try { localStorage.setItem("memento", JSON.stringify(S)); } catch(e){} }
+function save(){ saveLocal(); }
+function toast(msg){ const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(()=>t.hidden=true, 1800); }
+
+/* ---------- derived ---------- */
+function dayNumber(){
+  if (!S.start) return 0;
+  const a = new Date(S.start+"T00:00:00"), b = new Date(today()+"T00:00:00");
+  return Math.floor((b-a)/86400000)+1;
+}
+function restLeft(){
+  const wk = weekDates(), t = today(); let missed = 0;
+  wk.forEach(d=>{ if (d >= t || !S.habits.length) return; if (S.start && d < S.start) return;
+    const any = S.habits.some(h=>h.log[d]==="done"); const rest = S.habits.some(h=>h.log[d]==="rest");
+    if (!any || rest) missed++; });
+  return Math.max(0, 2-missed);
+}
+const doneToday = () => S.habits.filter(h=>h.log[today()]==="done").length;
+const woopToday = () => S.woops.some(w=>w.date===today());
+const nextLesson = () => { const i = LESSONS.findIndex((_,i)=>!S.lessonsRead.includes(i)); return i<0 ? LESSONS.length-1 : i; };
+
+/* ---------- views ---------- */
+function vLaunch(){
+  const plan = S.habits[0];
+  return `<div class="launch">
+    <div class="label" style="text-align:center;letter-spacing:.3em">Memento</div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px">
+      <div class="rule"></div>
+      <p class="quote">${esc(quote[0])}</p>
+      <p style="margin:0;font-size:15px;letter-spacing:.08em;color:var(--cu)">${esc(quote[1])}</p>
+    </div>
+    ${plan ? `<p class="small mute" style="margin:0 0 20px">Today: if ${esc(plan.cue)}, then ${esc(plan.action)}.</p>` : ""}
+    <button class="btn" data-go="today">Begin</button>
+  </div>`;
+}
+
+function vToday(){
+  const n = dayNumber(), d = new Date();
+  const dateStr = d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+  const hr = d.getHours(), greet = hr<12?"Good morning":hr<18?"Good afternoon":"Good evening";
+  const L = nextLesson();
+  return `<div class="stack" style="gap:30px">
+    <div><div class="sub">${esc(dateStr)}</div><h1>${greet}, Chris</h1></div>
+    ${S.habits.length ? `<div class="stack" style="gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><div style="font-size:20px">Day ${n} <span class="mute">of about 66</span></div><div class="sub">${restLeft()} rest day${restLeft()===1?"":"s"} left this week</div></div>
+      <div class="bar"><i style="width:${Math.min(100,Math.round(n/66*100))}%"></i></div></div>`
+    : `<div class="stack" style="gap:12px"><p style="margin:0" class="mute">Start by setting up your first if-then habit. Your 66-day count begins then.</p><button class="btn line" data-go="habits">Set up a habit</button></div>`}
+    <div>
+      <div class="label" style="padding-bottom:8px">Today</div>
+      <div class="list">
+        <button class="row" data-go="woop"><div><div>Guided WOOP</div><div class="sub">${woopToday()?"Done today":"5 min"}</div></div><span class="go">${woopToday()?"Again":"Start"}</span></button>
+        <button class="row" data-go="habits"><div><div>Habits</div><div class="sub">${S.habits.length?`${doneToday()} of ${S.habits.length} done`:"None yet"}</div></div><span class="go" style="color:var(--mute)">Open</span></button>
+        <button class="row" data-go="learn" data-lesson="${L}"><div><div>${esc(LESSONS[L].t)}</div><div class="sub">Lesson ${L+1} of ${LESSONS.length} · 2 min</div></div><span class="go" style="color:var(--mute)">Read</span></button>
+      </div>
+    </div>
+    <button class="row" data-go="identity" style="flex-direction:column;align-items:flex-start;gap:6px;border:0;padding:0">
+      <div class="label">Who I'm becoming</div>
+      <h2>${S.identity ? esc(S.identity) : `<span class="mute">Write your identity statement</span>`}</h2>
+    </button>
+  </div>`;
+}
+
+function vWoop(){
+  if (sub.woopDone){
+    const w = S.woops[S.woops.length-1];
+    return `<div class="stack">
+      <button class="link" data-go="today" style="align-self:flex-start">Close</button>
+      <div class="label cu">Session complete</div>
+      <h1>Your plan</h1>
+      <p style="margin:0;font-size:20px">${esc(w.plan)}</p>
+      <p class="mute small" style="margin:0">Wish: ${esc(w.wish)}<br>Obstacle: ${esc(w.obstacle)}</p>
+      <button class="btn" id="woopToHabit">Make this a daily habit</button>
+      <button class="btn line" data-go="today">Back to today</button>
+    </div>`;
+  }
+  const d = S.woopDraft || (S.woopDraft = {step:0,wish:"",outcome:"",obstacle:"",plan:""});
+  const st = WOOP_STEPS[d.step];
+  const prev = WOOP_STEPS.slice(0,d.step).map(s=>`<div><span class="mute">${s.k[0].toUpperCase()+s.k.slice(1)}:</span> ${esc(d[s.k])}</div>`).join("");
+  return `<div class="stack" style="gap:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><button class="link" data-go="today">Close</button><span class="sub">Step ${d.step+1} of 4</span></div>
+    <div class="steps">${[0,1,2,3].map(i=>`<i class="${i<=d.step?"on":""}"></i>`).join("")}</div>
+    ${prev ? `<div class="small" style="display:flex;flex-direction:column;gap:4px">${prev}</div>` : ""}
+    <div class="stack" style="gap:10px">
+      <div class="label cu">${st.k}</div>
+      <h1 style="font-size:30px">${st.t}</h1>
+      <p style="margin:0" class="mute">${st.h}</p>
+    </div>
+    <div class="field"><label for="woopIn">Your ${st.k}</label>
+      <textarea id="woopIn" rows="3" placeholder="${d.step===3?"If I feel flat after work, then I will…":"Write a few words"}">${esc(d[st.k])}</textarea></div>
+    <div style="display:flex;gap:12px">
+      ${d.step>0?`<button class="btn line" id="woopBack" style="flex:1">Back</button>`:""}
+      <button class="btn" id="woopNext" style="flex:2">${d.step===3?"Finish":"Next"}</button>
+    </div>
+  </div>`;
+}
+
+function vHabits(){
+  const wk = weekDates(), t = today();
+  const form = sub.edit !== undefined ? (()=>{ const h = S.habits.find(x=>x.id===sub.edit) || {cue:"",action:""};
+    return `<div class="stack" style="gap:16px;padding:18px 0;border-top:1px solid var(--line)">
+      <div class="label cu">${sub.edit?"Edit plan":"New if-then plan"}</div>
+      <div class="field"><label for="hCue">If…</label><input type="text" id="hCue" value="${esc(h.cue)}" placeholder="it's 7:00 and my coffee is poured"></div>
+      <div class="field"><label for="hAct">Then I will…</label><input type="text" id="hAct" value="${esc(h.action)}" placeholder="do my WOOP session"></div>
+      <div style="display:flex;gap:12px">${sub.edit?`<button class="btn line" id="hDel" style="flex:1">Delete</button>`:`<button class="btn line" id="hCancel" style="flex:1">Cancel</button>`}<button class="btn" id="hSave" style="flex:2">Save</button></div>
+    </div>`; })() : "";
+  return `<div class="stack">
+    <h1>Habits</h1>
+    <p style="margin:0" class="mute">Tap today's dot when you've done it. Tap again for a rest day. A missed day doesn't reset anything.</p>
+    <div class="list">
+      ${S.habits.map(h=>`<div style="display:flex;flex-direction:column;gap:12px;padding:18px 0;border-top:1px solid var(--line)">
+        <div style="display:flex;justify-content:space-between;gap:12px"><div><span class="mute">If</span> ${esc(h.cue)}, <span class="mute">then</span> ${esc(h.action)}.</div><button class="link cu" data-edit="${h.id}" style="padding:0 0 0 8px;align-self:flex-start">Edit</button></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="dots">${wk.map((d,i)=>{ const s = h.log[d]||""; const isT = d===t; const fut = d>t;
+            return `<button class="dot ${s} ${isT?"today":""}" ${fut?"disabled":""} data-tog="${h.id}" data-d="${d}" aria-label="${DAYS[i]}: ${s||"not done"}"><i></i></button>`; }).join("")}</div>
+          <div class="sub">${Object.values(h.log).filter(v=>v==="done").length} done</div>
+        </div>
+        <div class="dots" style="margin-top:-8px">${DAYS.map(x=>`<span style="width:26px;text-align:center;font-size:12px;color:var(--mute)">${x[0]}</span>`).join("")}</div>
+      </div>`).join("")}
+      ${!S.habits.length && sub.edit===undefined ? `<p class="mute" style="padding:18px 0;margin:0;border-top:1px solid var(--line)">No habits yet. Link a new action to something you already do every day.</p>`:""}
+      ${form}
+    </div>
+    ${sub.edit===undefined?`<button class="btn line" id="hNew">New if-then plan</button>`:""}
+  </div>`;
+}
+
+function vJournal(){
+  const kind = sub.jkind || "bps";
+  const prompt = kind==="bps" ? "It's a year from now and everything has gone as well as it realistically could. What does a normal day look like?" : kind==="reflect" ? "What did you do today that the person you're becoming would do? What would you do differently?" : "Three things that went well today, and why.";
+  const left = sub.timerEnd ? Math.max(0, Math.round((sub.timerEnd-Date.now())/1000)) : null;
+  return `<div class="stack">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h1>Journal</h1>
+      <button class="link cu" id="jTimer">${left===null?"Start 15 min timer":left?Math.floor(left/60)+":"+pad(left%60)+" left":"Time's up"}</button></div>
+    <div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      ${[["bps","Best self"],["reflect","Reflect"],["grat","Gratitude"]].map(([k,l])=>`<button data-jk="${k}" aria-pressed="${k===kind}">${l}</button>`).join("")}
+    </div>
+    <div class="stack" style="gap:8px">
+      <div class="label cu">${kind==="bps"?"Best Possible Self · weekly":kind==="reflect"?"Daily reflection":"Gratitude"}</div>
+      <h2>${prompt}</h2>
+    </div>
+    <div class="field"><label for="jIn">Your entry</label><textarea id="jIn" rows="8" placeholder="Write freely">${esc(sub.jdraft||"")}</textarea></div>
+    <button class="btn" id="jSave">Save entry</button>
+    ${S.journal.length?`<div><div class="label" style="padding:10px 0 4px">Past entries</div>
+      ${S.journal.slice().reverse().slice(0,10).map(e=>`<div class="entry"><div class="sub">${esc(e.date)} · ${e.kind==="bps"?"Best self":e.kind==="reflect"?"Reflection":"Gratitude"}</div><div class="t">${esc(e.text)}</div></div>`).join("")}</div>`:""}
+  </div>`;
+}
+
+function vIdentity(){
+  const month = today().slice(0,7);
+  const count = S.evidence.filter(e=>e.date.startsWith(month)).length;
+  return `<div class="stack">
+    <div class="label cu">Who I'm becoming</div>
+    ${sub.editId || !S.identity ? `<div class="field"><label for="idIn">I'm becoming someone who…</label><textarea id="idIn" rows="2" placeholder="trains three times a week and keeps their word">${esc(S.identity)}</textarea></div>
+      <p class="small mute" style="margin:0">Keep it believable and specific. You'll prove it with actions below.</p>
+      <button class="btn" id="idSave">Save</button>`
+    : `<h1 style="font-size:30px">Someone who ${esc(S.identity)}</h1><div style="display:flex;justify-content:space-between"><span class="sub">${count} action${count===1?"":"s"} logged this month</span><button class="link cu" id="idEdit" style="padding:0">Edit</button></div>`}
+    <div class="field" style="margin-top:8px"><label for="evIn">Log an action that proves it</label><input type="text" id="evIn" placeholder="Trained even though I felt flat"></div>
+    <button class="btn line" id="evAdd">Log action</button>
+    <div class="list">${S.evidence.slice().reverse().slice(0,30).map(e=>`<div style="display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line)"><div style="font-size:17px">${esc(e.text)}</div><div class="sub" style="white-space:nowrap">${e.date===today()?"Today":esc(e.date.slice(5))}</div></div>`).join("")}</div>
+  </div>`;
+}
+
+function vLearn(){
+  const tab = sub.ltab || "lessons";
+  const seg = `<div class="seg"><button data-lt="lessons" aria-pressed="${tab==="lessons"}">Lessons</button><button data-lt="science" aria-pressed="${tab==="science"}">Why it works</button></div>`;
+  if (tab==="science") return `<div class="stack">${seg}
+    <div class="stack" style="gap:8px"><h1>Why it works</h1><p class="mute" style="margin:0">Each practice is backed by research, and each replaces a popular approach that works less well.</p></div>
+    <div class="list">${SCIENCE.map(s=>`<div class="stack" style="gap:8px;padding:20px 0;border-top:1px solid var(--line)"><h2>${s.n}</h2><div class="sub">Instead of: ${esc(s.i)}</div><div style="color:var(--soft);font-size:17px">${esc(s.w)}</div><div class="ev">${esc(s.e)}</div></div>`).join("")}</div>
+    <a href="https://claude.ai/artifact/F1cpNLnJeaDABzRyWmoHH3" style="text-decoration:none">Read the full research report</a>
+  </div>`;
+  if (sub.lesson !== undefined){
+    const L = LESSONS[sub.lesson];
+    return `<div class="stack">${seg}
+      <div style="display:flex;justify-content:space-between;align-items:center"><button class="link" id="lBack">All lessons</button><span class="sub">Lesson ${sub.lesson+1} of ${LESSONS.length}</span></div>
+      <div class="stack" style="gap:8px"><div class="label cu">Neuroplasticity</div><h1>${L.t}</h1></div>
+      <div class="prose">${L.p.map(p=>`<p>${esc(p)}</p>`).join("")}</div>
+      <div style="padding-top:16px;border-top:1px solid var(--line)">Takeaway: <span style="color:var(--au)">${esc(L.k)}</span></div>
+      <button class="btn line" id="lDone">${sub.lesson<LESSONS.length-1?"Next lesson":"Back to today"}</button>
+    </div>`;
+  }
+  return `<div class="stack">${seg}<h1>Lessons</h1>
+    <div class="list">${LESSONS.map((L,i)=>`<button class="row" data-lesson-open="${i}"><div><div>${L.t}</div><div class="sub">Lesson ${i+1} · 2 min</div></div><span class="go" style="color:${S.lessonsRead.includes(i)?"var(--mute)":"var(--cu)"}">${S.lessonsRead.includes(i)?"Read":"New"}</span></button>`).join("")}</div>
+  </div>`;
+}
+
+const TABS = [["today","Today"],["woop","Visualise"],["habits","Habits"],["journal","Journal"],["identity","Identity"],["learn","Learn"]];
+function render(){
+  const root = document.getElementById("root");
+  const active = document.activeElement && document.activeElement.id;
+  if (view==="launch"){ root.innerHTML = vLaunch(); return; }
+  const body = {today:vToday,woop:vWoop,habits:vHabits,journal:vJournal,identity:vIdentity,learn:vLearn}[view]();
+  root.innerHTML = `<div class="app"><main class="screen">${body}</main></div>
+    <nav aria-label="Main"><div class="in">${TABS.map(([k,l])=>`<button data-go="${k}" ${k===view?'aria-current="page"':""}>${l}</button>`).join("")}</div></nav>`;
+  if (active){ const el = document.getElementById(active); if (el && el.tagName!=="BUTTON") el.focus(); }
+}
+function go(v, extra){ view = v; sub = extra || {}; render(); window.scrollTo(0,0); }
+
+/* ---------- actions ---------- */
+document.addEventListener("input", e=>{
+  if (e.target.id==="woopIn" && S.woopDraft){ S.woopDraft[WOOP_STEPS[S.woopDraft.step].k] = e.target.value; saveLocal(); }
+  if (e.target.id==="jIn") sub.jdraft = e.target.value;
+});
+document.addEventListener("click", e=>{
+  const b = e.target.closest("button,[data-go]"); if (!b) return;
+  const val = id => (document.getElementById(id)?.value || "").trim();
+  if (b.dataset.go){ go(b.dataset.go, b.dataset.lesson!==undefined ? {lesson:+b.dataset.lesson} : {}); return; }
+  if (b.id==="woopNext"){ const d = S.woopDraft; d[WOOP_STEPS[d.step].k] = val("woopIn");
+    if (!d[WOOP_STEPS[d.step].k]){ toast("Write a few words first"); return; }
+    if (d.step<3){ d.step++; save(); render(); }
+    else { S.woops.push({date:today(),wish:d.wish,outcome:d.outcome,obstacle:d.obstacle,plan:d.plan}); S.woopDraft = null;
+      S.evidence.push({date:today(),text:"Did a WOOP session"}); save(); sub = {woopDone:true}; render(); }
+    return; }
+  if (b.id==="woopBack"){ S.woopDraft.step--; save(); render(); return; }
+  if (b.id==="woopToHabit"){ const w = S.woops[S.woops.length-1]; const m = w.plan.match(/^if\s+(.+?),\s*then\s+(?:i\s+will\s+)?(.+)$/i);
+    go("habits",{edit:""}); if (m){ document.getElementById("hCue").value = m[1]; document.getElementById("hAct").value = m[2].replace(/\.$/,""); } return; }
+  if (b.id==="hNew"){ sub = {edit:""}; render(); document.getElementById("hCue").focus(); return; }
+  if (b.dataset.edit){ sub = {edit:b.dataset.edit}; render(); return; }
+  if (b.id==="hCancel"){ sub = {}; render(); return; }
+  if (b.id==="hDel"){ S.habits = S.habits.filter(h=>h.id!==sub.edit); save(); sub = {}; render(); toast("Habit removed"); return; }
+  if (b.id==="hSave"){ const cue = val("hCue"), action = val("hAct"); if (!cue || !action){ toast("Fill in both parts"); return; }
+    const h = S.habits.find(x=>x.id===sub.edit);
+    if (h){ h.cue = cue; h.action = action; } else { S.habits.push({id:uid(),cue,action,log:{}}); if (!S.start) S.start = today(); }
+    save(); sub = {}; render(); toast("Saved"); return; }
+  if (b.dataset.tog){ const h = S.habits.find(x=>x.id===b.dataset.tog), d = b.dataset.d; const cur = h.log[d];
+    const next = !cur ? "done" : cur==="done" ? "rest" : ""; if (next) h.log[d] = next; else delete h.log[d];
+    if (next==="done") S.evidence.push({date:d,text:"Kept: "+h.action});
+    if (cur==="done"){ const i = S.evidence.map(x=>x.text+x.date).lastIndexOf("Kept: "+h.action+d); if (i>=0) S.evidence.splice(i,1); }
+    save(); render(); return; }
+  if (b.dataset.jk){ sub.jkind = b.dataset.jk; render(); return; }
+  if (b.id==="jTimer"){ sub.timerEnd = Date.now()+15*60000; render(); clearInterval(sub.tick); sub.tick = setInterval(()=>{ if (view!=="journal"){ clearInterval(sub.tick); return; } document.getElementById("jTimer") && (document.getElementById("jTimer").textContent = (()=>{const l=Math.max(0,Math.round((sub.timerEnd-Date.now())/1000)); return l?Math.floor(l/60)+":"+pad(l%60)+" left":"Time's up";})()); },1000); return; }
+  if (b.id==="jSave"){ const text = val("jIn"); if (!text){ toast("Write something first"); return; }
+    S.journal.push({date:today(),kind:sub.jkind||"bps",text}); sub.jdraft = ""; save(); render(); toast("Entry saved"); return; }
+  if (b.id==="idSave"){ const t = val("idIn").replace(/^someone who\s*/i,""); if (!t) return; S.identity = t; save(); sub = {}; render(); return; }
+  if (b.id==="idEdit"){ sub = {editId:true}; render(); return; }
+  if (b.id==="evAdd"){ const t = val("evIn"); if (!t) return; S.evidence.push({date:today(),text:t}); save(); render(); toast("Logged"); return; }
+  if (b.dataset.lt){ sub = {ltab:b.dataset.lt}; render(); return; }
+  if (b.dataset.lessonOpen!==undefined){ sub = {lesson:+b.dataset.lessonOpen}; render(); window.scrollTo(0,0); return; }
+  if (b.id==="lBack"){ sub = {}; render(); return; }
+  if (b.id==="lDone"){ if (!S.lessonsRead.includes(sub.lesson)) S.lessonsRead.push(sub.lesson); save();
+    if (sub.lesson<LESSONS.length-1){ sub = {lesson:sub.lesson+1}; render(); window.scrollTo(0,0); } else go("today"); return; }
+});
+
+/* ---------- boot ---------- */
+const local = loadLocal(); if (local) S = Object.assign(JSON.parse(JSON.stringify(EMPTY)), local);
+render();
+if ("serviceWorker" in navigator) { window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+}
+</script>
+
+</body>
+</html>

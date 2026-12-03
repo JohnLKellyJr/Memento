@@ -161,7 +161,12 @@ function vWoop() {
     <div class="field"><label>Length</label><div class="chips">
       <button class="chip" data-pref="len:5" aria-pressed="${P.len === 5}">5 min</button>
       <button class="chip" data-pref="len:10" aria-pressed="${P.len === 10}">10 min</button></div></div>
-    ${P.mode === "voice" && window.speechSynthesis ? (() => { const en = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    ${P.mode === "voice" ? `<div class="field"><label>Narrator</label><div class="chips">
+      ${(NARR ? NARR.voices : []).map(v => `<button class="chip" data-pref="narrator:${v.id}" aria-pressed="${narrator() === v.id}">${esc(v.label)}</button>`).join("")}
+      <button class="chip" data-pref="narrator:device" aria-pressed="${!narrator()}">iPhone voice</button>
+      ${narrator() ? `<button class="chip" id="voiceTest">Test</button>` : ""}</div>
+      <div class="sub">${NARR ? "Natural voices, free and stored in the app. Your own WOOP lines play from your recordings, or the iPhone voice if you haven't recorded them." : "Natural voices are still being prepared. Using the iPhone voice for now."}</div></div>` : ""}
+    ${P.mode === "voice" && !narrator() && window.speechSynthesis ? (() => { const en = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
       return en.length ? `<div class="field"><label for="voiceSel">Voice</label><div style="display:flex;gap:8px">
         <select id="voiceSel" style="flex:1;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;padding:0 10px;font-size:16px">${en.map(v => `<option ${voice && v.name === voice.name ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
         <button class="chip" id="voiceTest">Test</button></div><div class="sub">Premium and Enhanced voices sound best. Download them in Settings, Accessibility, Spoken Content, Voices.</div></div>` : ""; })() : ""}
@@ -304,8 +309,26 @@ async function toggleRecord(k) {
   };
   recorder.start(); sub.recording = k; render();
 }
-let recAudio = null;
-function playRec(k, done) { try { recAudio && recAudio.pause(); recAudio = new Audio(RECS[k]); recAudio.onended = () => done && done(); recAudio.play().catch(() => done && done()); } catch (e) { done && done(); } }
+/* One shared audio element: iOS only lets an element play after a tap, so it is unlocked once at session start. */
+const player = new Audio(); player.preload = "auto";
+let SEQ = 0;
+function playSrc(src, done) {
+  let fired = false; const fin = () => { if (!fired) { fired = true; done && done(); } };
+  try { player.onended = fin; player.onerror = fin; player.src = src; const p = player.play(); if (p) p.catch(fin); } catch (e) { fin(); }
+}
+function stopVoice() { SEQ++; if (window.speechSynthesis) speechSynthesis.cancel(); try { player.pause(); } catch (e) {} }
+function playRec(k) { stopVoice(); playSrc(RECS[k]); }
+
+/* Natural narration: lines voiced once with Kokoro (open source) and stored under audio/<voice>/ */
+let NARR = null;
+fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(j => { NARR = j; if (j && view === "woop") render(); }).catch(() => {});
+function narrator() { const v = S.prefs.narrator || "af_heart"; return NARR && NARR.voices.some(x => x.id === v) ? v : null; }
+function clipUrl(t) { const v = narrator(), id = v && t && NARR.lines[t]; return id ? `audio/${v}/${id}.mp3` : null; }
+const CLIPS = {};
+function getClip(url) {
+  return CLIPS[url] || (CLIPS[url] = fetch(url).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { delete CLIPS[url]; return null; }));
+}
+function lineParts(e) { return e.key ? [e.pre && {t: e.pre}, {u: e.key}, e.post && {t: e.post}].filter(Boolean) : [{t: e.line}]; }
 
 /* ---------- meditation engine ---------- */
 let MEDRUN = null, audio = null, wake = null;
@@ -338,8 +361,16 @@ function say(text, after) {
 }
 function speakLine(e) {
   if (S.prefs.mode !== "voice") return;
-  if (e.rec && RECS[e.rec]) say(e.pre, () => setTimeout(() => playRec(e.rec), 400));
-  else say(e.line);
+  stopVoice(); const my = SEQ, parts = lineParts(e);
+  const next = i => {
+    if (my !== SEQ || i >= parts.length) return;
+    const p = parts[i], go = () => setTimeout(() => next(i + 1), 350);
+    if (p.u) { if (RECS[p.u]) playSrc(RECS[p.u], go); else say(S.woop[p.u], go); return; }
+    const url = clipUrl(p.t);
+    if (url) getClip(url).then(src => { if (my === SEQ) src ? playSrc(src, go) : say(p.t, go); });
+    else say(p.t, go);
+  };
+  next(0);
 }
 
 function buildScript() {
@@ -347,11 +378,13 @@ function buildScript() {
   const fill = s => {
     const m = s.match(/\{(wish|outcome|obstacle|plan)\}/), k2 = m && m[1];
     const line = s.replace("{wish}", w.wish).replace("{outcome}", w.outcome).replace("{obstacle}", w.obstacle).replace("{plan}", w.plan);
-    return k2 && RECS[k2] ? {line, rec: k2, pre: s.slice(0, m.index).trim()} : line;
+    if (!k2) return line;
+    const clean = t => t.trim().replace(/^\.\s*/, "").trim();
+    return {line, key: k2, pre: clean(s.slice(0, m.index)), post: clean(s.slice(m.index + m[0].length))};
   };
   const phases = [
     {name: "Settle", dur: 60 * k, lines: shuffle(MED.settle[st], r).slice(0, 2 + k)},
-    {name: "Wish", dur: 40 * k, lines: [fill(pick(MED.wish, r))].concat(k > 1 ? ["Feel why it matters to you."] : [])},
+    {name: "Wish", dur: 40 * k, lines: [fill(pick(MED.wish, r))].concat(k > 1 ? [MED.extra[0]] : [])},
     {name: "Outcome", dur: 80 * k, lines: [fill(pick(MED.outcome, r))].concat(shuffle(MED.outcomeVivid, r).slice(0, 2 + k))},
     {name: "Obstacle", dur: 60 * k, lines: [fill(pick(MED.obstacle, r))].concat(shuffle(MED.obstacleVivid, r).slice(0, 1 + k))},
     {name: "Plan", dur: 50 * k, lines: [fill(pick(MED.plan, r))].concat(shuffle(MED.planVivid, r).slice(0, 1 + k))},
@@ -368,7 +401,10 @@ function buildScript() {
 function startMed() {
   const sc = buildScript();
   MEDRUN = {events: sc.events, total: sc.total, idx: 0, elapsed: 0, last: performance.now(), paused: false, phaseName: "Settle", line: "Get comfortable. The session will begin in a moment."};
-  if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(" "); speechSynthesis.speak(u); }
+  stopVoice();
+  if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(" "); speechSynthesis.speak(u); }
+  playSrc("audio/silence.mp3");
+  if (S.prefs.mode === "voice") sc.events.forEach(e => lineParts(e).forEach(p => { const u = p.t && clipUrl(p.t); if (u) getClip(u); }));
   chime();
   try { navigator.wakeLock && navigator.wakeLock.request("screen").then(l => wake = l).catch(() => {}); } catch (e) {}
   view = "med"; render();
@@ -403,8 +439,7 @@ function silentLine(phase) {
 function finishMed(done) {
   if (!MEDRUN) return;
   clearInterval(MEDRUN.tick); MEDRUN = null;
-  if (window.speechSynthesis) speechSynthesis.cancel();
-  if (recAudio) recAudio.pause();
+  stopVoice();
   try { wake && wake.release(); } catch (e) {}
   if (done) {
     chime();
@@ -430,12 +465,13 @@ document.addEventListener("click", e => {
       w.setOn = today(); S.woop = w; S.woops.push(Object.assign({date: today()}, w)); save(); sub = {}; render(); toast("Saved for this week"); return;
     }
     case "medStart": startMed(); return;
-    case "voiceTest": { const n = document.getElementById("voiceSel").value; S.prefs.voice = n; save(); pickVoice(); speechSynthesis.cancel();
+    case "voiceTest": { stopVoice(); const url = clipUrl("Close your eyes, and breathe in slowly.");
+      if (url) { getClip(url).then(src => src && playSrc(src)); return; }
+      const n = document.getElementById("voiceSel").value; S.prefs.voice = n; save(); pickVoice(); speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance("Close your eyes, and breathe in slowly."); if (voice) u.voice = voice; u.rate = 0.86; speechSynthesis.speak(u); return; }
     case "medPause": {
       const R = MEDRUN; if (!R) return; R.paused = !R.paused; R.last = performance.now();
-      if (window.speechSynthesis) speechSynthesis.cancel();
-      if (recAudio) recAudio.pause();
+      stopVoice();
       b.textContent = R.paused ? "Resume" : "Pause"; document.querySelector(".med").classList.toggle("paused", R.paused); return;
     }
     case "medStop": finishMed(false); return;

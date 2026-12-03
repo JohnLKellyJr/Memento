@@ -114,5 +114,6 @@ M.MED = {
   obstacleVivid: ["See the exact moment it shows up. What time is it? Where are you?", "Notice the pull of it, without judging yourself.", "This is normal. It's the thing you're preparing for.", "Picture it as clearly as you pictured the outcome."],
   plan: ["Here is your plan. {plan}.", "And this is what you'll do. {plan}.", "You've already decided. {plan}."],
   planVivid: ["Picture the obstacle showing up, and watch yourself act on the plan.", "Run it once more, a little faster this time.", "Feel how easy it is when the decision is already made.", "See yourself afterwards, glad you followed through."],
+  extra: ["Feel why it matters to you."],
   close: ["Take one deep breath in, and let it go.", "When you're ready, slowly open your eyes.", "Your plan is set for today."]
 };

@@ -250,22 +250,28 @@ function buildScript() {
   phases.forEach(([phase, d]) => { events.push({t: t * 1000 + 500, phase, first: true}); t += d * k; });
   return {events, total: t};
 }
+/* The session plays one audio track with the chimes built in. iPhone keeps audio playing when the
+   screen locks, while page timers are frozen, so the track is the clock. Wall time is the fallback. */
+const track = new Audio(); track.preload = "auto";
 function startMed() {
   const sc = buildScript();
-  MEDRUN = {events: sc.events, total: sc.total, idx: 0, elapsed: 0, last: performance.now(), paused: false, phaseName: "Settle", line: "Get comfortable. The session will begin in a moment."};
-  chime();
+  MEDRUN = {events: sc.events, total: sc.total, idx: 0, elapsed: 0, base: Date.now(), paused: false, useTrack: true, phaseName: "Settle", line: "Get comfortable. The session will begin in a moment."};
+  try {
+    track.src = `audio/session-${S.prefs.len === 10 ? 10 : 5}.mp3`;
+    const p = track.play(); if (p) p.catch(() => { if (MEDRUN) { MEDRUN.useTrack = false; MEDRUN.base = Date.now() - MEDRUN.elapsed; chime(); } });
+    if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({title: "Morning protocol", artist: "Memento"});
+  } catch (e) { MEDRUN.useTrack = false; chime(); }
   try { navigator.wakeLock && navigator.wakeLock.request("screen").then(l => wake = l).catch(() => {}); } catch (e) {}
   view = "med"; render();
   clearInterval(MEDRUN.tick); MEDRUN.tick = setInterval(tickMed, 250);
 }
 function tickMed() {
   const R = MEDRUN; if (!R) return;
-  const now = performance.now();
-  if (!R.paused) R.elapsed += now - R.last;
-  R.last = now;
+  if (R.useTrack) R.elapsed = track.currentTime * 1000;
+  else if (!R.paused) R.elapsed = Date.now() - R.base;
   while (R.idx < R.events.length && R.events[R.idx].t <= R.elapsed) {
     const e = R.events[R.idx++];
-    if (e.first && e.phase !== R.phaseName) chime();
+    if (e.first && e.phase !== R.phaseName && !R.useTrack) chime();
     R.phaseName = e.phase; R.line = silentLine(e.phase);
     const ph = document.getElementById("medPhase"), tx = document.getElementById("medText");
     if (ph) ph.textContent = R.phaseName;
@@ -285,10 +291,11 @@ function silentLine(phase) {
 }
 function finishMed(done) {
   if (!MEDRUN) return;
-  clearInterval(MEDRUN.tick); MEDRUN = null;
+  const R = MEDRUN; clearInterval(R.tick); MEDRUN = null;
+  if (!done) track.pause();
   try { wake && wake.release(); } catch (e) {}
   if (done) {
-    chime();
+    if (!R.useTrack) chime();
     if (!S.sessions.includes(today())) { S.sessions.push(today()); S.evidence.push({date: today(), text: "Morning WOOP session"}); }
     save(); go("woop", {complete: true});
   } else go("woop");
@@ -310,7 +317,9 @@ document.addEventListener("click", e => {
     }
     case "medStart": startMed(); return;
     case "medPause": {
-      const R = MEDRUN; if (!R) return; R.paused = !R.paused; R.last = performance.now();
+      const R = MEDRUN; if (!R) return; R.paused = !R.paused;
+      if (R.useTrack) { if (R.paused) track.pause(); else track.play().catch(() => {}); }
+      else if (!R.paused) R.base = Date.now() - R.elapsed;
       b.textContent = R.paused ? "Resume" : "Pause"; document.querySelector(".med").classList.toggle("paused", R.paused); return;
     }
     case "medStop": finishMed(false); return;

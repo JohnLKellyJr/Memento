@@ -148,7 +148,11 @@ function vWoop() {
     <h1>Visualise your week</h1>
     ${!S.seenWoopIntro ? `<div class="card"><h3>What is WOOP?</h3><p class="mute" style="margin:8px 0 0">Four steps from psychologist Gabriele Oettingen: picture your <b>Wish</b>, the best <b>Outcome</b>, the inner <b>Obstacle</b> that could stop you, and your <b>Plan</b> for it. Dreaming alone drains motivation. Adding the obstacle and plan turns it into action. <button class="link sun" id="introOk" style="padding:4px 0">Got it</button></p></div>` : ""}
     <div class="card stack" style="gap:12px">
-      ${WOOP_FIELDS.map(([L, k, name], i) => `<div class="woopl"><div class="L ${i === 2 ? "ind" : ""}" style="width:32px;height:32px;font-size:16px">${L}</div><div><div class="sub">${name}</div><div>${esc(w[k])}</div></div></div>`).join("")}
+      ${WOOP_FIELDS.map(([L, k, name], i) => `<div class="woopl"><div class="L ${i === 2 ? "ind" : ""}" style="width:32px;height:32px;font-size:16px">${L}</div><div style="flex:1"><div class="sub">${name}</div><div>${esc(w[k])}</div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="chip ${sub.recording === k ? "rec" : ""}" data-rec="${k}" ${sub.recording && sub.recording !== k ? "disabled" : ""}>${sub.recording === k ? "■ Stop" : RECS[k] ? "Re-record" : "● Record your voice"}</button>
+          ${RECS[k] && sub.recording !== k ? `<button class="chip" data-playrec="${k}">▶ Play</button>` : ""}</div></div></div>`).join("")}
+      <p class="sub" style="margin:0">Read each line aloud once. In guided sessions you'll hear your own voice for these.</p>
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="sub">${woopStale() ? "Set a week ago. Time for a fresh one?" : "Set " + niceDate(w.setOn)}</span><button class="link sun" id="wEdit">Edit</button></div>
     </div>
     <div class="field"><label>How to guide you</label><div class="chips">
@@ -274,6 +278,31 @@ function render() {
 }
 function go(v, extra) { view = v; sub = extra || {}; render(); window.scrollTo(0, 0); }
 
+/* ---------- voice recordings (IndexedDB) ---------- */
+const RECS = {};
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open("memento", 1); r.onupgradeneeded = () => r.result.createObjectStore("recs"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbDo(mode, fn) { const d = await idb(); return new Promise((res, rej) => { const tx = d.transaction("recs", mode), st = tx.objectStore("recs"), q = fn(st); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }); }
+async function loadRecs() { try { for (const k of ["wish", "outcome", "obstacle", "plan"]) { const b = await idbDo("readonly", st => st.get(k)); if (b) RECS[k] = URL.createObjectURL(b); } } catch (e) {} }
+let recorder = null, recChunks = [];
+async function toggleRecord(k) {
+  if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); } catch (e) { toast("Microphone not allowed"); return; }
+  const type = ["audio/mp4", "audio/webm", "audio/ogg"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+  recorder = new MediaRecorder(stream, type ? {mimeType: type} : undefined); recChunks = [];
+  recorder.ondataavailable = e => e.data.size && recChunks.push(e.data);
+  recorder.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(recChunks, {type: recorder.mimeType || type || "audio/mp4"}); recorder = null; sub.recording = null;
+    if (blob.size < 2000) { toast("Too short, try again"); render(); return; }
+    try { await idbDo("readwrite", st => st.put(blob, k)); } catch (e) {}
+    if (RECS[k]) URL.revokeObjectURL(RECS[k]); RECS[k] = URL.createObjectURL(blob); render(); toast("Recording saved");
+  };
+  recorder.start(); sub.recording = k; render();
+}
+let recAudio = null;
+function playRec(k, done) { try { recAudio && recAudio.pause(); recAudio = new Audio(RECS[k]); recAudio.onended = () => done && done(); recAudio.play().catch(() => done && done()); } catch (e) { done && done(); } }
+
 /* ---------- meditation engine ---------- */
 let MEDRUN = null, audio = null, wake = null;
 function chime() {
@@ -296,14 +325,26 @@ function pickVoice() {
   voice = pref.map(n => en.find(v => v.name.includes(n))).find(Boolean) || en.find(v => /enhanced|premium/i.test(v.name)) || en[0] || null;
 }
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function say(text) {
+function say(text, after) {
   if (!window.speechSynthesis || S.prefs.mode !== "voice") return;
-  const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 0.86; u.pitch = 1; speechSynthesis.speak(u);
+  if (!text) { after && after(); return; }
+  const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 0.86; u.pitch = 1;
+  if (after) u.onend = after;
+  speechSynthesis.speak(u);
+}
+function speakLine(e) {
+  if (S.prefs.mode !== "voice") return;
+  if (e.rec && RECS[e.rec]) say(e.pre, () => setTimeout(() => playRec(e.rec), 400));
+  else say(e.line);
 }
 
 function buildScript() {
   const r = rng(today() + S.prefs.len), st = weekStyle(), k = S.prefs.len === 10 ? 2 : 1, w = S.woop;
-  const fill = s => s.replace("{wish}", w.wish).replace("{outcome}", w.outcome).replace("{obstacle}", w.obstacle).replace("{plan}", w.plan);
+  const fill = s => {
+    const m = s.match(/\{(wish|outcome|obstacle|plan)\}/), k2 = m && m[1];
+    const line = s.replace("{wish}", w.wish).replace("{outcome}", w.outcome).replace("{obstacle}", w.obstacle).replace("{plan}", w.plan);
+    return k2 && RECS[k2] ? {line, rec: k2, pre: s.slice(0, m.index).trim()} : line;
+  };
   const phases = [
     {name: "Settle", dur: 60 * k, lines: shuffle(MED.settle[st], r).slice(0, 2 + k)},
     {name: "Wish", dur: 40 * k, lines: [fill(pick(MED.wish, r))].concat(k > 1 ? ["Feel why it matters to you."] : [])},
@@ -315,7 +356,7 @@ function buildScript() {
   const events = []; let t = 0;
   phases.forEach(p => {
     const gap = (p.dur - 4) / p.lines.length;
-    p.lines.forEach((line, i) => events.push({t: (t + 1 + i * gap) * 1000, phase: p.name, line, first: i === 0}));
+    p.lines.forEach((l, i) => events.push(Object.assign({t: (t + 1 + i * gap) * 1000, phase: p.name, first: i === 0}, typeof l === "string" ? {line: l} : l)));
     t += p.dur;
   });
   return {events, total: t};
@@ -338,7 +379,7 @@ function tickMed() {
     const e = R.events[R.idx++];
     if (e.first && e.phase !== R.phaseName) chime();
     R.phaseName = e.phase; R.line = S.prefs.mode === "voice" ? e.line : silentLine(e.phase);
-    say(e.line);
+    speakLine(e);
     const ph = document.getElementById("medPhase"), tx = document.getElementById("medText");
     if (ph) ph.textContent = R.phaseName;
     if (tx) { tx.style.opacity = 0; setTimeout(() => { tx.textContent = R.line; tx.style.opacity = 0.9; }, 300); }
@@ -359,6 +400,7 @@ function finishMed(done) {
   if (!MEDRUN) return;
   clearInterval(MEDRUN.tick); MEDRUN = null;
   if (window.speechSynthesis) speechSynthesis.cancel();
+  if (recAudio) recAudio.pause();
   try { wake && wake.release(); } catch (e) {}
   if (done) {
     chime();
@@ -379,12 +421,14 @@ document.addEventListener("click", e => {
     case "wCancel": sub = {}; render(); return;
     case "wSave": {
       const w = {}; for (const [, k] of WOOP_FIELDS) { w[k] = val("w_" + k); if (!w[k]) { toast("Fill in all four"); return; } }
+      if (S.woop) for (const [, k] of WOOP_FIELDS) if (S.woop[k] !== w[k] && RECS[k]) { URL.revokeObjectURL(RECS[k]); delete RECS[k]; idbDo("readwrite", st => st.delete(k)).catch(() => {}); }
       w.setOn = today(); S.woop = w; S.woops.push(Object.assign({date: today()}, w)); save(); sub = {}; render(); toast("Saved for this week"); return;
     }
     case "medStart": startMed(); return;
     case "medPause": {
       const R = MEDRUN; if (!R) return; R.paused = !R.paused; R.last = performance.now();
       if (window.speechSynthesis) speechSynthesis.cancel();
+      if (recAudio) recAudio.pause();
       b.textContent = R.paused ? "Resume" : "Pause"; document.querySelector(".med").classList.toggle("paused", R.paused); return;
     }
     case "medStop": finishMed(false); return;
@@ -411,6 +455,8 @@ document.addEventListener("click", e => {
     case "lBack": sub = {}; render(); return;
     case "lDone": if (!S.lessonsRead.includes(sub.lesson)) { S.lessonsRead.push(sub.lesson); save(); toast("Lesson complete"); } sub = {}; render(); window.scrollTo(0, 0); return;
   }
+  if (b.dataset.rec) { toggleRecord(b.dataset.rec); return; }
+  if (b.dataset.playrec) { playRec(b.dataset.playrec); return; }
   if (b.dataset.pref) { const [k, v] = b.dataset.pref.split(":"); S.prefs[k] = k === "len" ? +v : v; save(); render(); return; }
   if (b.dataset.edit) { sub = {edit: b.dataset.edit}; render(); return; }
   if (b.dataset.tog) {
@@ -428,7 +474,7 @@ document.addEventListener("click", e => {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && MEDRUN && wake === null) { try { navigator.wakeLock && navigator.wakeLock.request("screen").then(l => wake = l).catch(() => {}); } catch (e) {} } });
 
 /* ---------- boot ---------- */
-load(); render();
+load(); render(); loadRecs().then(() => { if (view === "woop") render(); });
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 }

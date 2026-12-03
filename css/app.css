@@ -87,6 +87,9 @@ textarea::placeholder,input::placeholder{color:#A3A6AC}
 .medtext{max-width:420px;text-align:center;font-size:18px;line-height:1.45;opacity:.9;min-height:78px;transition:opacity .6s}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{border:1.5px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;font-size:15px;font-weight:600;cursor:pointer}
+.chip.rec{background:#E5484D;color:#fff;border-color:#E5484D;animation:recpulse 1.2s ease-in-out infinite}
+@keyframes recpulse{50%{opacity:.7}}
+.chip:disabled{opacity:.4}
 .chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .woopl{display:flex;gap:14px;align-items:flex-start}
 .woopl .L{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:20px;flex-shrink:0;color:#fff;background:var(--sun)}

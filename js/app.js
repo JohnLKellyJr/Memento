@@ -90,11 +90,10 @@ function vLaunch() {
 
 function vToday() {
   const n = dayNumber(), d = new Date(), hr = d.getHours(), t = today();
-  const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   const line = todayLine(), q = dailyQuote(), done = sessionToday(), dt = doneToday();
   const dstr = d.toLocaleDateString("en-US", {weekday: "short", day: "2-digit", month: "short"}).replace(/,/g, "").toUpperCase();
   return `<div class="stack" style="gap:18px">
-    <div><div class="label">Memento // Daily protocol // ${esc(dstr)}</div><h1 style="margin-top:8px">${greet}, Chris</h1></div>
+    <div class="label">Memento // Daily protocol // ${esc(dstr)}</div>
     <div class="stat">
       <div><div class="label">Day</div><b>${pad3(n)}<span class="mute" style="font-size:14px">/066</span></b></div>
       <div><div class="label">Session</div><b style="color:${done ? "var(--ok)" : "var(--sun)"};font-size:16px;padding-top:5px">${done ? "COMPLETE" : "PENDING"}</b></div>

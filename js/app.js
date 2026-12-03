@@ -1,5 +1,5 @@
 {
-const {QUOTES, SCIENCE, LESSONS, MED, DIAGRAMS} = window.M;
+const {QUOTES, MED} = window.M;
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c]));
@@ -59,9 +59,10 @@ function restLeft() {
 }
 const doneToday = () => S.habits.filter(h => h.log[today()] === "done").length;
 const sessionToday = () => S.sessions.includes(today());
-const unlockedCount = () => Math.min(LESSONS.length, Math.floor(daysBetween(S.lessonStart, today()) / 3) + 1);
-const unlockDate = i => addDays(S.lessonStart, i * 3);
 const weekStyle = () => Math.floor(daysBetween("2026-01-05", today()) / 7) % 3;
+const votesThisMonth = () => { const m = today().slice(0, 7); return S.evidence.filter(e => e.date.startsWith(m)).length; };
+const todayLine = () => (S.journal.slice().reverse().find(j => j.kind === "today" && j.date === today()) || {}).text;
+const habitLine = h => `<span class="mute">If</span> ${esc(h.cue)}, <span class="mute">then</span> <b>${esc(h.action)}</b>.`;
 const woopStale = () => S.woop && daysBetween(S.woop.setOn, today()) >= 7;
 
 const ring = (frac, size, stroke, color) => {
@@ -83,35 +84,31 @@ function vLaunch() {
 }
 
 function vToday() {
-  const n = dayNumber(), d = new Date(), hr = d.getHours();
+  const n = dayNumber(), d = new Date(), hr = d.getHours(), t = today();
   const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-  const U = unlockedCount(), nextUnread = [...Array(U).keys()].find(i => !S.lessonsRead.includes(i));
-  const lessonRow = nextUnread !== undefined
-    ? `<button class="row press" data-go="learn" data-lesson="${nextUnread}"><div class="icon i-ind">${IC.learn}</div><div style="flex:1"><div style="font-weight:600">${esc(LESSONS[nextUnread].t)}</div><div class="sub">New lesson · 2 min</div></div><span class="chev">›</span></button>`
-    : `<button class="row press" data-go="learn"><div class="icon i-ind">${IC.learn}</div><div style="flex:1"><div style="font-weight:600">Next lesson</div><div class="sub">${U >= LESSONS.length ? "All lessons unlocked" : "Unlocks " + niceDate(unlockDate(U))}</div></div><span class="chev">›</span></button>`;
+  const line = todayLine();
   return `<div class="stack" style="gap:22px">
     <div><div class="sub">${esc(d.toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"}))}</div><h1>${greet}, Chris</h1></div>
     <button class="hero press" data-go="woop">
       <div class="orb"></div>
       <div class="label" style="color:rgba(255,255,255,.75);position:relative">Morning session</div>
       <h2 style="margin-top:6px">${sessionToday() ? "Done for today" : S.woop ? "Close your eyes and visualise" : "Set up your WOOP"}</h2>
-      <div class="meta">${S.woop ? `${S.prefs.len} min · ${S.prefs.mode === "voice" ? "Guided voice" : "Silent timer"} · ${MED.styles[weekStyle()]} week` : "Two minutes to write, then guided each morning"}</div>
-      <span class="play"><i>${IC.play}</i>${sessionToday() ? "Go again" : "Start"}</span>
+      <div class="meta">${line ? "Today: " + esc(line) : S.woop ? `${S.prefs.len} min · ${S.prefs.mode === "voice" ? "Guided voice" : "Silent timer"}` : "Two minutes to write, then guided each morning"}</div>
+      <span class="play"><i>${IC.play}</i>${sessionToday() ? "Go again" : "Begin"}</span>
     </button>
-    <div class="card" style="display:flex;align-items:center;gap:16px">
-      <div class="ringwrap">${ring(n / 66, 76, 8, "var(--sun)")}<div class="rv">${n || "–"}</div></div>
-      <div style="flex:1">${S.habits.length
-        ? `<div style="font-weight:700">Day ${n} of about 66</div><div class="sub">${doneToday()} of ${S.habits.length} habits done today · ${restLeft()} rest day${restLeft() === 1 ? "" : "s"} left</div>`
-        : `<div style="font-weight:700">Start your 66 days</div><div class="sub">Add your first if-then habit</div>`}</div>
-      <button class="link sun" data-go="habits" style="padding:10px 0">Open</button>
+    <div class="card stack" style="gap:14px">
+      <div style="display:flex;align-items:center;gap:16px">
+        <div class="ringwrap">${ring(n / 66, 64, 7, "var(--sun)")}<div class="rv">${n || "–"}</div></div>
+        <div style="flex:1">${S.habits.length
+          ? `<div style="font-weight:700">Day ${n} of about 66</div><div class="sub">${doneToday()} of ${S.habits.length} done today</div>`
+          : `<div style="font-weight:700">Start your 66 days</div><div class="sub">Add your first if-then habit</div>`}</div>
+        <button class="link sun" data-go="habits" style="padding:10px 0">${S.habits.length ? "Open" : "Add"}</button>
+      </div>
+      ${S.habits.map(h => { const st = h.log[t] || "";
+        return `<div style="display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:12px">
+          <div style="flex:1">${habitLine(h)}</div>
+          <button class="dot ${st} today" data-tog="${h.id}" data-d="${t}" aria-label="Today: ${st || "not done"}"><i></i>${st === "rest" ? "Rest" : st ? "Done" : "Tap"}</button></div>`; }).join("")}
     </div>
-    <div>${lessonRow}
-      <button class="row press" data-go="journal"><div class="icon i-sun">${IC.journal}</div><div style="flex:1"><div style="font-weight:600">Journal</div><div class="sub">${S.journal.some(j => j.date === today()) ? "Written today" : "Best Possible Self, reflect or gratitude"}</div></div><span class="chev">›</span></button>
-    </div>
-    <button class="card press" data-go="identity" style="border:0;text-align:left;width:100%;cursor:pointer">
-      <div class="label sun">Who I'm becoming</div>
-      <h3 style="margin-top:6px">${S.identity ? "Someone who " + esc(S.identity) : '<span class="mute">Write your identity statement</span>'}</h3>
-    </button>
   </div>`;
 }
 
@@ -127,7 +124,9 @@ function vWoop() {
     return `<div class="stack" style="text-align:center;align-items:center;padding-top:30px">
       <div class="sunmark"></div><div class="label sun">Session complete</div>
       <h1>Your plan for today</h1><p style="margin:0;font-size:19px">${esc(S.woop.plan)}</p>
-      <button class="btn" data-go="today" style="margin-top:12px">Back to today</button></div>`;
+      <div class="field" style="width:100%;text-align:left;margin-top:8px"><label for="tdIn">One thing I'll do today <span class="mute" style="font-weight:400">(optional)</span></label>
+        <input type="text" id="tdIn" value="${esc(todayLine() || "")}" placeholder="Gym straight after work"></div>
+      <button class="btn" id="tdSave" style="margin-top:4px">Done</button></div>`;
   }
   if (!S.woop || sub.editWoop) {
     const w = S.woop || {};
@@ -172,6 +171,7 @@ function vWoop() {
         <button class="chip" id="voiceTest">Test</button></div><div class="sub">Premium and Enhanced voices sound best. Download them in Settings, Accessibility, Spoken Content, Voices.</div></div>` : ""; })() : ""}
     <p class="sub" style="margin:0">This week: ${MED.styles[weekStyle()]} style. The wording changes every day. ${P.mode === "voice" ? "Turn your volume up." : "Soft chimes mark each stage."} Keep the screen on.</p>
     <button class="btn ind" id="medStart">${IC.play}&nbsp; Begin session</button>
+    <a href="https://claude.ai/artifact/F1cpNLnJeaDABzRyWmoHH3" class="sub" style="text-align:center;color:var(--mute)">Why this works: the research ›</a>
   </div>`;
 }
 
@@ -200,14 +200,23 @@ function vHabits() {
       <div style="display:flex;gap:10px">${sub.edit ? `<button class="btn ghost" id="hDel" style="flex:1">Delete</button>` : `<button class="btn ghost" id="hCancel" style="flex:1">Cancel</button>`}<button class="btn sun" id="hSave" style="flex:2">Save</button></div>
     </div>`;
   })() : "";
+  const votes = votesThisMonth();
   return `<div class="stack">
     <h1>Habits</h1>
-    <p class="mute" style="margin:0">Tap today when it's done. Tap again for a rest day. A missed day doesn't reset anything.</p>
+    <div class="card stack" style="gap:10px;background:var(--ind);color:#fff">
+      <div class="label" style="color:rgba(255,255,255,.75)">Who I'm becoming</div>
+      ${sub.editId || !S.identity
+        ? `<div class="field"><label for="idIn" style="color:#fff">I'm becoming someone who…</label><textarea id="idIn" rows="2" placeholder="trains three times a week and keeps their word">${esc(S.identity)}</textarea></div>
+           <button class="btn sun" id="idSave">Save</button>`
+        : `<h2 style="margin:0">Someone who ${esc(S.identity)}</h2>
+           <div style="display:flex;justify-content:space-between;align-items:center"><span style="opacity:.8;font-size:15px">${votes} vote${votes === 1 ? "" : "s"} for this person this month</span><button class="link" id="idEdit" style="color:#FFB089;padding:0">Edit</button></div>`}
+    </div>
+    <p class="mute" style="margin:0">Each tick is a vote for who you're becoming. Tap again for a rest day. A missed day doesn't reset anything.</p>
     ${S.habits.map(h => `<div class="card stack" style="gap:12px">
-      <div style="display:flex;justify-content:space-between;gap:10px"><div><span class="mute">If</span> ${esc(h.cue)}, <span class="mute">then</span> <b>${esc(h.action)}</b>.</div><button class="link sun" data-edit="${h.id}" style="padding:0;align-self:flex-start">Edit</button></div>
+      <div style="display:flex;justify-content:space-between;gap:10px"><div>${habitLine(h)}</div><button class="link sun" data-edit="${h.id}" style="padding:0;align-self:flex-start">Edit</button></div>
       <div class="dots">${wk.map((d, i) => { const s = h.log[d] || "", fut = d > t;
         return `<button class="dot ${s} ${d === t ? "today" : ""}" ${fut ? "disabled" : ""} data-tog="${h.id}" data-d="${d}" aria-label="${DAYS[i]}: ${s || "not done"}"><i></i>${DAYS[i][0]}</button>`; }).join("")}</div>
-      <div class="sub">${Object.values(h.log).filter(v => v === "done").length} days done so far</div>
+      ${(n => `<div class="sub">${n} day${n === 1 ? "" : "s"} done so far</div>`)(Object.values(h.log).filter(v => v === "done").length)}
     </div>`).join("")}
     ${!S.habits.length && sub.edit === undefined ? `<div class="card"><p class="mute" style="margin:0">No habits yet. Link a new action to something you already do every day.</p></div>` : ""}
     ${form}
@@ -215,73 +224,13 @@ function vHabits() {
   </div>`;
 }
 
-function vJournal() {
-  const kind = sub.jkind || "bps";
-  const P = {bps: ["Best Possible Self · weekly", "It's a year from now and everything has gone as well as it realistically could. What does a normal day look like?"],
-    reflect: ["Daily reflection", "What did you do today that the person you're becoming would do? What would you do differently?"],
-    grat: ["Gratitude", "Three things that went well today, and why."]}[kind];
-  const left = sub.timerEnd ? Math.max(0, Math.round((sub.timerEnd - Date.now()) / 1000)) : null;
-  return `<div class="stack">
-    <div style="display:flex;justify-content:space-between;align-items:center"><h1>Journal</h1>
-      <button class="link sun" id="jTimer">${left === null ? "15 min timer" : left ? Math.floor(left / 60) + ":" + pad(left % 60) : "Time's up"}</button></div>
-    <div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[["bps", "Best self"], ["reflect", "Reflect"], ["grat", "Gratitude"]].map(([k, l]) => `<button data-jk="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</div>
-    <div><div class="label sun">${P[0]}</div><h2 style="margin-top:6px">${P[1]}</h2></div>
-    <div class="field"><label for="jIn">Your entry</label><textarea id="jIn" rows="8" placeholder="Write freely">${esc(sub.jdraft || "")}</textarea></div>
-    <button class="btn sun" id="jSave">Save entry</button>
-    ${S.journal.length ? `<div><div class="label" style="padding:8px 0">Past entries</div>${S.journal.slice().reverse().slice(0, 10).map(e => `<div class="row" style="flex-direction:column;align-items:flex-start;gap:4px;cursor:default"><div class="sub">${esc(niceDate(e.date))} · ${e.kind === "bps" ? "Best self" : e.kind === "reflect" ? "Reflection" : "Gratitude"}</div><div style="white-space:pre-wrap">${esc(e.text)}</div></div>`).join("")}</div>` : ""}
-  </div>`;
-}
-
-function vIdentity() {
-  const month = today().slice(0, 7), count = S.evidence.filter(e => e.date.startsWith(month)).length;
-  let votes = "";
-  for (let i = 0; i < 30; i++) votes += `<i style="width:16px;height:16px;border-radius:4px;background:${i < count ? "var(--sun)" : "var(--line)"};transition:background .3s ${i * 0.02}s"></i>`;
-  return `<div class="stack">
-    <div class="label sun">Who I'm becoming</div>
-    ${sub.editId || !S.identity
-      ? `<div class="field"><label for="idIn">I'm becoming someone who…</label><textarea id="idIn" rows="2" placeholder="trains three times a week and keeps their word">${esc(S.identity)}</textarea></div>
-         <p class="sub" style="margin:0">Keep it believable and specific. You'll prove it with actions.</p><button class="btn sun" id="idSave">Save</button>`
-      : `<h1 style="font-size:30px">Someone who ${esc(S.identity)}</h1><button class="link sun" id="idEdit" style="align-self:flex-start;padding:0">Edit</button>`}
-    <div class="card"><div style="display:flex;justify-content:space-between"><b>${count} vote${count === 1 ? "" : "s"} this month</b><span class="sub">1 action = 1 vote</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${votes}</div></div>
-    <div class="field"><label for="evIn">Log an action that proves it</label><input type="text" id="evIn" placeholder="Trained even though I felt flat"></div>
-    <button class="btn ghost" id="evAdd">Log action</button>
-    <div>${S.evidence.slice().reverse().slice(0, 30).map(e => `<div class="row" style="cursor:default"><div>${esc(e.text)}</div><div class="sub" style="white-space:nowrap">${e.date === today() ? "Today" : esc(niceDate(e.date))}</div></div>`).join("")}</div>
-  </div>`;
-}
-
-function vLearn() {
-  const tab = sub.ltab || "lessons", U = unlockedCount();
-  const seg = `<div class="seg"><button data-lt="lessons" aria-pressed="${tab === "lessons"}">Lessons</button><button data-lt="science" aria-pressed="${tab === "science"}">Why it works</button></div>`;
-  if (tab === "science") return `<div class="stack">${seg}
-    <h1>Why it works</h1><p class="mute" style="margin:0">Each practice is backed by research, and each replaces a popular approach that works less well.</p>
-    ${SCIENCE.map(s => `<div class="card stack" style="gap:8px"><h3>${s.n}</h3><div class="sub">Instead of: ${esc(s.i)}</div><div>${esc(s.w)}</div><div style="color:var(--sun);font-weight:600;font-size:15px">${esc(s.e)}</div></div>`).join("")}
-    <a href="https://claude.ai/artifact/F1cpNLnJeaDABzRyWmoHH3" style="font-weight:600">Read the full research report</a></div>`;
-  if (sub.lesson !== undefined) {
-    const i = sub.lesson, L = LESSONS[i];
-    return `<div class="stack">
-      <div style="display:flex;justify-content:space-between;align-items:center"><button class="link" id="lBack">‹ All lessons</button><span class="sub">Lesson ${i + 1} of ${LESSONS.length}</span></div>
-      <div><div class="label sun">${L.tag}</div><h1 style="margin-top:6px">${L.t}</h1></div>
-      <div class="figure">${DIAGRAMS[L.d]()}</div>
-      <div>${L.p.map(p => `<p style="margin:0 0 14px">${esc(p)}</p>`).join("")}</div>
-      <div class="card" style="background:#FDE8DE"><div class="label sun">Takeaway</div><h3 style="margin-top:6px">${esc(L.k)}</h3></div>
-      <button class="btn" id="lDone">${S.lessonsRead.includes(i) ? "Back to lessons" : "Mark as read"}</button>
-    </div>`;
-  }
-  return `<div class="stack">${seg}<h1>Lessons</h1>
-    <p class="mute" style="margin:0">A new lesson unlocks every 3 days.</p>
-    <div>${LESSONS.map((L, i) => i < U
-      ? `<button class="row press" data-lesson-open="${i}"><div class="icon ${S.lessonsRead.includes(i) ? "i-ok" : "i-sun"}" style="font-weight:700">${i + 1}</div><div style="flex:1"><div style="font-weight:600">${L.t}</div><div class="sub">${L.tag}${S.lessonsRead.includes(i) ? " · Read" : " · New"}</div></div><span class="chev">›</span></button>`
-      : `<div class="row" style="cursor:default;opacity:.55"><div class="icon" style="background:var(--paper);color:var(--mute)">${IC.lock}</div><div style="flex:1"><div style="font-weight:600">${L.t}</div><div class="sub">Unlocks ${niceDate(unlockDate(i))}</div></div></div>`).join("")}</div>
-  </div>`;
-}
-
-const TABS = [["today", "Today"], ["woop", "Visualise"], ["habits", "Habits"], ["journal", "Journal"], ["identity", "Identity"], ["learn", "Learn"]];
+const TABS = [["today", "Today"], ["woop", "Session"], ["habits", "Habits"]];
 function render() {
   const root = document.getElementById("root");
   if (view === "launch") { root.innerHTML = vLaunch(); return; }
   if (view === "med") { root.innerHTML = vMed(); return; }
-  const body = {today: vToday, woop: vWoop, habits: vHabits, journal: vJournal, identity: vIdentity, learn: vLearn}[view]();
+  if (!["today", "woop", "habits"].includes(view)) view = "today";
+  const body = {today: vToday, woop: vWoop, habits: vHabits}[view]();
   root.innerHTML = `<div class="app"><main class="screen">${body}</main></div>
     <nav aria-label="Main"><div class="in">${TABS.map(([k, l]) => `<button data-go="${k}" ${k === view ? 'aria-current="page"' : ""}>${IC[k]}${l}</button>`).join("")}</div></nav>`;
 }
@@ -454,7 +403,7 @@ document.addEventListener("input", e => { if (e.target.id === "jIn") sub.jdraft 
 document.addEventListener("click", e => {
   const b = e.target.closest("button,[data-go]"); if (!b) return;
   const val = id => (document.getElementById(id)?.value || "").trim();
-  if (b.dataset.go) { go(b.dataset.go, b.dataset.lesson !== undefined ? {lesson: +b.dataset.lesson} : {}); return; }
+  if (b.dataset.go) { go(b.dataset.go); return; }
   switch (b.id) {
     case "introOk": S.seenWoopIntro = true; save(); render(); return;
     case "wEdit": sub = {editWoop: true}; render(); return;
@@ -485,18 +434,12 @@ document.addEventListener("click", e => {
       if (h) { h.cue = cue; h.action = action; } else { S.habits.push({id: uid(), cue, action, log: {}}); if (!S.start) S.start = today(); }
       save(); sub = {}; render(); toast("Saved"); return;
     }
-    case "jTimer":
-      sub.timerEnd = Date.now() + 15 * 60000; clearInterval(sub.tick);
-      sub.tick = setInterval(() => { const el = document.getElementById("jTimer"); if (!el) { clearInterval(sub.tick); return; }
-        const l = Math.max(0, Math.round((sub.timerEnd - Date.now()) / 1000)); el.textContent = l ? Math.floor(l / 60) + ":" + pad(l % 60) : "Time's up"; if (!l) { chime(); clearInterval(sub.tick); } }, 1000);
-      render(); return;
-    case "jSave": { const text = val("jIn"); if (!text) { toast("Write something first"); return; }
-      S.journal.push({date: today(), kind: sub.jkind || "bps", text}); sub.jdraft = ""; save(); render(); toast("Entry saved"); return; }
     case "idSave": { const t = val("idIn").replace(/^(i'm becoming )?someone who\s*/i, ""); if (!t) return; S.identity = t; save(); sub = {}; render(); return; }
     case "idEdit": sub = {editId: true}; render(); return;
-    case "evAdd": { const t = val("evIn"); if (!t) return; S.evidence.push({date: today(), text: t}); save(); render(); toast("Logged"); return; }
-    case "lBack": sub = {}; render(); return;
-    case "lDone": if (!S.lessonsRead.includes(sub.lesson)) { S.lessonsRead.push(sub.lesson); save(); toast("Lesson complete"); } sub = {}; render(); window.scrollTo(0, 0); return;
+    case "tdSave": { const t = val("tdIn");
+      S.journal = S.journal.filter(j => !(j.kind === "today" && j.date === today()));
+      if (t) S.journal.push({date: today(), kind: "today", text: t});
+      save(); go("today"); return; }
   }
   if (b.dataset.rec) { toggleRecord(b.dataset.rec); return; }
   if (b.dataset.playrec) { playRec(b.dataset.playrec); return; }
@@ -510,9 +453,6 @@ document.addEventListener("click", e => {
     if (cur === "done") { const i = S.evidence.map(x => x.text + x.date).lastIndexOf("Kept: " + h.action + d); if (i >= 0) S.evidence.splice(i, 1); }
     save(); render(); return;
   }
-  if (b.dataset.jk) { sub.jkind = b.dataset.jk; render(); return; }
-  if (b.dataset.lt) { sub = {ltab: b.dataset.lt}; render(); return; }
-  if (b.dataset.lessonOpen !== undefined) { sub = {lesson: +b.dataset.lessonOpen}; render(); window.scrollTo(0, 0); }
 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && MEDRUN && wake === null) { try { navigator.wakeLock && navigator.wakeLock.request("screen").then(l => wake = l).catch(() => {}); } catch (e) {} } });
 

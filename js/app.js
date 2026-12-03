@@ -66,55 +66,57 @@ const todayLine = () => (S.journal.slice().reverse().find(j => j.kind === "today
 const habitLine = h => `<span class="mute">If</span> ${esc(h.cue)}, <span class="mute">then</span> <b>${esc(h.action)}</b>.`;
 const woopStale = () => S.woop && daysBetween(S.woop.setOn, today()) >= 14;
 
+const pad3 = n => String(Math.max(0, n || 0)).padStart(3, "0");
 const ring = (frac, size, stroke, color) => {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
-  return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#ECE8E1" stroke-width="${stroke}"/>
+  return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>
     <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - Math.min(1, frac))).toFixed(1)}"/></svg>`;
 };
 
 /* ---------- views ---------- */
 function vLaunch() {
   return `<div class="launch">
-    <div style="display:flex;justify-content:center"><div class="sunmark"></div></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><div class="sunmark"></div><div class="label" style="text-align:right">Memento<br>Daily protocol</div></div>
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px">
       <p class="quote">${esc(quote[0])}</p>
-      <p style="margin:0;font-weight:600;color:var(--sun)">${esc(quote[1])}</p>
+      <p class="label sun" style="margin:0">${esc(quote[1])}</p>
     </div>
-    <button class="btn" data-go="today">Begin</button>
+    <button class="btn sun" data-go="today">Begin protocol</button>
   </div>`;
 }
 
 function vToday() {
   const n = dayNumber(), d = new Date(), hr = d.getHours(), t = today();
   const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-  const line = todayLine();
-  const q = dailyQuote();
-  return `<div class="stack" style="gap:22px">
-    <div><div class="sub">${esc(d.toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"}))}</div><h1>${greet}, Chris</h1></div>
+  const line = todayLine(), q = dailyQuote(), done = sessionToday(), dt = doneToday();
+  const dstr = d.toLocaleDateString("en-US", {weekday: "short", day: "2-digit", month: "short"}).replace(/,/g, "").toUpperCase();
+  return `<div class="stack" style="gap:18px">
+    <div><div class="label">Memento // Daily protocol // ${esc(dstr)}</div><h1 style="margin-top:8px">${greet}, Chris</h1></div>
+    <div class="stat">
+      <div><div class="label">Day</div><b>${pad3(n)}<span class="mute" style="font-size:14px">/066</span></b></div>
+      <div><div class="label">Session</div><b style="color:${done ? "var(--ok)" : "var(--sun)"};font-size:16px;padding-top:5px">${done ? "COMPLETE" : "PENDING"}</b></div>
+      <div><div class="label">Habits</div><b style="color:${S.habits.length && dt === S.habits.length ? "var(--ok)" : "var(--ink)"}">${dt}<span class="mute" style="font-size:14px">/${S.habits.length}</span></b></div>
+    </div>
     <button class="hero press" data-go="woop">
       <div class="orb"></div>
-      <div class="label" style="color:rgba(255,255,255,.75);position:relative">Morning session</div>
-      <h2 style="margin-top:6px">${sessionToday() ? "Done for today" : S.woop ? "Close your eyes and visualise" : "Set up your WOOP"}</h2>
-      <div class="meta">${line ? "Today: " + esc(line) : S.woop ? `${S.prefs.len} min · eyes closed` : "Two minutes to write, then guided each morning"}</div>
-      <span class="play"><i>${IC.play}</i>${sessionToday() ? "Go again" : "Begin"}</span>
+      <div class="label sun" style="position:relative">Protocol 01 // Visualise</div>
+      <h2 style="margin-top:8px">${done ? "Complete. Hold the line." : S.woop ? "Eyes closed. Run your WOOP." : "Set your WOOP"}</h2>
+      <div class="meta">${line ? "Today: " + esc(line) : S.woop ? `${S.prefs.len} min · eyes closed` : "Two minutes to write, then run it each morning"}</div>
+      <span class="play"><i>${IC.play}</i>${done ? "Run again" : "Begin"}</span>
     </button>
-    <div class="card stack" style="gap:14px">
-      <div style="display:flex;align-items:center;gap:16px">
-        <div class="ringwrap">${ring(n / 66, 64, 7, "var(--sun)")}<div class="rv">${n || "–"}</div></div>
-        <div style="flex:1">${S.habits.length
-          ? `<div style="font-weight:700">Day ${n} of about 66</div><div class="sub">${doneToday()} of ${S.habits.length} done today</div>`
-          : `<div style="font-weight:700">Start your 66 days</div><div class="sub">Add your first if-then habit</div>`}</div>
-        <button class="link sun" data-go="habits" style="padding:10px 0">${S.habits.length ? "Open" : "Add"}</button>
-      </div>
-      ${S.habits.map(h => { const st = h.log[t] || "";
+    <div class="card stack" style="gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="label ind">Protocol 02 // Habits</div>
+        <button class="link sun" data-go="habits" style="padding:0">${S.habits.length ? "Open" : "Add"}</button></div>
+      ${S.habits.length ? S.habits.map(h => { const st = h.log[t] || "";
         return `<div style="display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:12px">
           <div style="flex:1">${habitLine(h)}</div>
-          <button class="dot ${st} today" data-tog="${h.id}" data-d="${t}" aria-label="Today: ${st || "not done"}"><i></i>${st === "rest" ? "Rest" : st ? "Done" : "Tap"}</button></div>`; }).join("")}
+          <button class="dot ${st} today" data-tog="${h.id}" data-d="${t}" aria-label="Today: ${st || "not done"}"><i></i>${st === "rest" ? "Rest" : st ? "Done" : "Todo"}</button></div>`; }).join("")
+        : `<div class="sub">No habits yet. Add your first if-then plan.</div>`}
     </div>
-    <div style="padding:4px 4px 0;border-left:3px solid var(--sun);padding-left:14px">
-      <div class="label sun">Today's quote</div>
-      <p style="margin:6px 0 4px;font-family:'Fraunces',Georgia,serif;font-size:19px;line-height:1.35">${esc(q[0])}</p>
-      <div class="sub">${esc(q[1])}</div>
+    <div class="card brk">
+      <div class="label sun">Quote of the day</div>
+      <p style="margin:8px 0 6px;font:600 22px/1.15 'Barlow Condensed',sans-serif;text-transform:uppercase">${esc(q[0])}</p>
+      <div class="label">${esc(q[1])}</div>
     </div>
   </div>`;
 }
@@ -129,11 +131,11 @@ const WOOP_FIELDS = [
 function vWoop() {
   if (sub.complete) {
     return `<div class="stack" style="text-align:center;align-items:center;padding-top:30px">
-      <div class="sunmark"></div><div class="label sun">Session complete</div>
-      <h1>Your plan for today</h1><p style="margin:0;font-size:19px">${esc(S.woop.plan)}</p>
+      <div class="sunmark" style="margin:10px 0 8px"></div><div class="label" style="color:var(--ok)">Protocol 01 // Complete</div>
+      <h1>Today's plan</h1><p style="margin:0;font-size:19px">${esc(S.woop.plan)}</p>
       <div class="field" style="width:100%;text-align:left;margin-top:8px"><label for="tdIn">One thing I'll do today <span class="mute" style="font-weight:400">(optional)</span></label>
         <input type="text" id="tdIn" value="${esc(todayLine() || "")}" placeholder="Gym straight after work"></div>
-      <button class="btn" id="tdSave" style="margin-top:4px">Done</button></div>`;
+      <button class="btn sun" id="tdSave" style="margin-top:4px">Confirm</button></div>`;
   }
   if (!S.woop || sub.editWoop) {
     const w = S.woop || {};
@@ -150,9 +152,9 @@ function vWoop() {
   }
   const w = S.woop, P = S.prefs;
   return `<div class="stack">
-    <div class="label ind">Morning session</div>
+    <div class="label sun">Protocol 01 // Visualise</div>
     <h1>Your WOOP</h1>
-    <div class="card stack" style="gap:12px">
+    <div class="card brk stack" style="gap:12px">
       ${WOOP_FIELDS.map(([L, k, name], i) => `<div class="woopl"><div class="L ${i === 2 ? "ind" : ""}" style="width:32px;height:32px;font-size:16px">${L}</div><div style="flex:1"><div class="sub">${name}</div><div>${esc(w[k])}</div></div></div>`).join("")}
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="sub">${woopStale() ? "Still the right wish?" : "Set " + niceDate(w.setOn)}</span><button class="link sun" id="wEdit">Edit</button></div>
     </div>
@@ -169,11 +171,11 @@ function vMed() {
   const R = MEDRUN;
   const frac = R ? R.elapsed / (R.total * 1000) : 0, c = 2 * Math.PI * 140;
   return `<div class="med ${R && R.paused ? "paused" : ""}">
-    <div class="top"><button class="link" id="medStop">End</button><span class="sub" id="medLeft" style="color:rgba(255,255,255,.7)">${R ? Math.ceil((R.total * 1000 - R.elapsed) / 60000) + " min left" : ""}</span></div>
+    <div class="top"><button class="link" id="medStop">End</button><span class="sub" id="medLeft" style="color:var(--mute);font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase">${R ? Math.ceil((R.total * 1000 - R.elapsed) / 60000) + " min left" : ""}</span></div>
     <div class="breath"><div class="glow"></div>
-      <svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="140" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/>
-      <circle id="medRing" cx="150" cy="150" r="140" fill="none" stroke="#FFB089" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - frac)).toFixed(1)}"/></svg>
-      <div class="ph"><b id="medPhase">${R ? esc(R.phaseName) : ""}</b><span id="medBreath" style="opacity:.75;font-size:15px">breathe in</span></div></div>
+      <svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="140" fill="none" stroke="var(--line)" stroke-width="3"/>
+      <circle id="medRing" cx="150" cy="150" r="140" fill="none" stroke="var(--sun)" stroke-width="3" stroke-linecap="butt" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - frac)).toFixed(1)}"/></svg>
+      <div class="ph"><b id="medPhase">${R ? esc(R.phaseName) : ""}</b><span id="medBreath" style="opacity:.75;color:var(--ind2)">breathe in</span></div></div>
     <p class="medtext" id="medText">${R ? esc(R.line) : ""}</p>
     <button class="btn light" id="medPause" style="max-width:220px">${R && R.paused ? "Resume" : "Pause"}</button>
   </div>`;
@@ -192,14 +194,15 @@ function vHabits() {
   })() : "";
   const votes = votesThisMonth();
   return `<div class="stack">
+    <div class="label ind">Protocol 02 // Habits</div>
     <h1>Habits</h1>
-    <div class="card stack" style="gap:10px;background:var(--ind);color:#fff">
-      <div class="label" style="color:rgba(255,255,255,.75)">Who I'm becoming</div>
+    <div class="card brk stack" style="gap:10px;background:linear-gradient(160deg,#20281C,#141814 70%);border-color:var(--ind)">
+      <div class="label sun">Who I'm becoming</div>
       ${sub.editId || !S.identity
-        ? `<div class="field"><label for="idIn" style="color:#fff">I'm becoming someone who…</label><textarea id="idIn" rows="2" placeholder="trains three times a week and keeps their word">${esc(S.identity)}</textarea></div>
+        ? `<div class="field"><label for="idIn">I'm becoming someone who…</label><textarea id="idIn" rows="2" placeholder="trains three times a week and keeps their word">${esc(S.identity)}</textarea></div>
            <button class="btn sun" id="idSave">Save</button>`
         : `<h2 style="margin:0">Someone who ${esc(S.identity)}</h2>
-           <div style="display:flex;justify-content:space-between;align-items:center"><span style="opacity:.8;font-size:15px">${votes} vote${votes === 1 ? "" : "s"} for this person this month</span><button class="link" id="idEdit" style="color:#FFB089;padding:0">Edit</button></div>`}
+           <div style="display:flex;justify-content:space-between;align-items:center"><span class="label">${votes} vote${votes === 1 ? "" : "s"} this month</span><button class="link sun" id="idEdit" style="padding:0">Edit</button></div>`}
     </div>
     <p class="mute" style="margin:0">Each tick is a vote for who you're becoming. Tap again for a rest day. A missed day doesn't reset anything.</p>
     ${S.habits.map(h => `<div class="card stack" style="gap:12px">
@@ -214,7 +217,7 @@ function vHabits() {
   </div>`;
 }
 
-const TABS = [["today", "Today"], ["woop", "Session"], ["habits", "Habits"]];
+const TABS = [["today", "Today"], ["woop", "Protocol"], ["habits", "Habits"]];
 function render() {
   const root = document.getElementById("root");
   if (view === "launch") { root.innerHTML = vLaunch(); return; }

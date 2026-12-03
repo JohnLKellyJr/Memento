@@ -161,6 +161,10 @@ function vWoop() {
     <div class="field"><label>Length</label><div class="chips">
       <button class="chip" data-pref="len:5" aria-pressed="${P.len === 5}">5 min</button>
       <button class="chip" data-pref="len:10" aria-pressed="${P.len === 10}">10 min</button></div></div>
+    ${P.mode === "voice" && window.speechSynthesis ? (() => { const en = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+      return en.length ? `<div class="field"><label for="voiceSel">Voice</label><div style="display:flex;gap:8px">
+        <select id="voiceSel" style="flex:1;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;padding:0 10px;font-size:16px">${en.map(v => `<option ${voice && v.name === voice.name ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
+        <button class="chip" id="voiceTest">Test</button></div><div class="sub">Premium and Enhanced voices sound best. Download them in Settings, Accessibility, Spoken Content, Voices.</div></div>` : ""; })() : ""}
     <p class="sub" style="margin:0">This week: ${MED.styles[weekStyle()]} style. The wording changes every day. ${P.mode === "voice" ? "Turn your volume up." : "Soft chimes mark each stage."} Keep the screen on.</p>
     <button class="btn ind" id="medStart">${IC.play}&nbsp; Begin session</button>
   </div>`;
@@ -322,9 +326,9 @@ function pickVoice() {
   const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
   const en = vs.filter(v => /^en/i.test(v.lang));
   const pref = ["Serena", "Daniel", "Karen", "Moira", "Samantha", "Arthur", "Martha", "Google UK English Female"];
-  voice = pref.map(n => en.find(v => v.name.includes(n))).find(Boolean) || en.find(v => /enhanced|premium/i.test(v.name)) || en[0] || null;
+  voice = (S.prefs.voice && en.find(v => v.name === S.prefs.voice)) || en.find(v => /premium/i.test(v.name)) || en.find(v => /enhanced/i.test(v.name)) || pref.map(n => en.find(v => v.name.includes(n))).find(Boolean) || en[0] || null;
 }
-if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = () => { pickVoice(); if (view === "woop") render(); }; }
 function say(text, after) {
   if (!window.speechSynthesis || S.prefs.mode !== "voice") return;
   if (!text) { after && after(); return; }
@@ -410,6 +414,7 @@ function finishMed(done) {
 }
 
 /* ---------- actions ---------- */
+document.addEventListener("change", e => { if (e.target.id === "voiceSel") { S.prefs.voice = e.target.value; save(); pickVoice(); } });
 document.addEventListener("input", e => { if (e.target.id === "jIn") sub.jdraft = e.target.value; });
 document.addEventListener("click", e => {
   const b = e.target.closest("button,[data-go]"); if (!b) return;
@@ -425,6 +430,8 @@ document.addEventListener("click", e => {
       w.setOn = today(); S.woop = w; S.woops.push(Object.assign({date: today()}, w)); save(); sub = {}; render(); toast("Saved for this week"); return;
     }
     case "medStart": startMed(); return;
+    case "voiceTest": { const n = document.getElementById("voiceSel").value; S.prefs.voice = n; save(); pickVoice(); speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance("Close your eyes, and breathe in slowly."); if (voice) u.voice = voice; u.rate = 0.86; speechSynthesis.speak(u); return; }
     case "medPause": {
       const R = MEDRUN; if (!R) return; R.paused = !R.paused; R.last = performance.now();
       if (window.speechSynthesis) speechSynthesis.cancel();
@@ -474,7 +481,7 @@ document.addEventListener("click", e => {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && MEDRUN && wake === null) { try { navigator.wakeLock && navigator.wakeLock.request("screen").then(l => wake = l).catch(() => {}); } catch (e) {} } });
 
 /* ---------- boot ---------- */
-load(); render(); loadRecs().then(() => { if (view === "woop") render(); });
+load(); if (window.speechSynthesis) pickVoice(); render(); loadRecs().then(() => { if (view === "woop") render(); });
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 }

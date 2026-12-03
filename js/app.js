@@ -35,7 +35,9 @@ const IC = {
 const EMPTY = {v: 2, start: null, lessonStart: null, identity: "", habits: [], evidence: [], journal: [], woops: [], lessonsRead: [], woop: null, sessions: [], prefs: {mode: "voice", len: 5}, seenWoopIntro: false};
 let S = JSON.parse(JSON.stringify(EMPTY));
 let view = "launch", sub = {};
-const quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+/* One quote per day: works through the whole list in a fixed shuffled order before any repeats. */
+const dailyQuote = () => { const order = shuffle(QUOTES, rng("memento-quotes")), d = daysBetween("2026-01-01", today()); return order[((d % order.length) + order.length) % order.length]; };
+let quote = null;
 
 function load() {
   try { const r = localStorage.getItem("memento"); if (r) S = Object.assign(JSON.parse(JSON.stringify(EMPTY)), JSON.parse(r)); } catch (e) {}
@@ -87,6 +89,7 @@ function vToday() {
   const n = dayNumber(), d = new Date(), hr = d.getHours(), t = today();
   const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   const line = todayLine();
+  const q = dailyQuote();
   return `<div class="stack" style="gap:22px">
     <div><div class="sub">${esc(d.toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"}))}</div><h1>${greet}, Chris</h1></div>
     <button class="hero press" data-go="woop">
@@ -108,6 +111,11 @@ function vToday() {
         return `<div style="display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:12px">
           <div style="flex:1">${habitLine(h)}</div>
           <button class="dot ${st} today" data-tog="${h.id}" data-d="${t}" aria-label="Today: ${st || "not done"}"><i></i>${st === "rest" ? "Rest" : st ? "Done" : "Tap"}</button></div>`; }).join("")}
+    </div>
+    <div style="padding:4px 4px 0;border-left:3px solid var(--sun);padding-left:14px">
+      <div class="label sun">Today's quote</div>
+      <p style="margin:6px 0 4px;font-family:'Fraunces',Georgia,serif;font-size:19px;line-height:1.35">${esc(q[0])}</p>
+      <div class="sub">${esc(q[1])}</div>
     </div>
   </div>`;
 }
@@ -466,7 +474,8 @@ document.addEventListener("click", e => {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && MEDRUN && wake === null) { try { navigator.wakeLock && navigator.wakeLock.request("screen").then(l => wake = l).catch(() => {}); } catch (e) {} } });
 
 /* ---------- boot ---------- */
-load(); if (window.speechSynthesis) pickVoice(); render(); loadRecs().then(() => { if (view === "woop") render(); });
+load(); quote = dailyQuote(); if (S.lastQuote === today()) view = "today"; else { S.lastQuote = today(); save(); }
+if (window.speechSynthesis) pickVoice(); render(); loadRecs().then(() => { if (view === "woop") render(); });
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 }

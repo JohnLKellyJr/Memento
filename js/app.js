@@ -63,7 +63,7 @@ const weekStyle = () => Math.floor(daysBetween("2026-01-05", today()) / 7) % 3;
 const votesThisMonth = () => { const m = today().slice(0, 7); return S.evidence.filter(e => e.date.startsWith(m)).length; };
 const todayLine = () => (S.journal.slice().reverse().find(j => j.kind === "today" && j.date === today()) || {}).text;
 const habitLine = h => `<span class="mute">If</span> ${esc(h.cue)}, <span class="mute">then</span> <b>${esc(h.action)}</b>.`;
-const woopStale = () => S.woop && daysBetween(S.woop.setOn, today()) >= 7;
+const woopStale = () => S.woop && daysBetween(S.woop.setOn, today()) >= 14;
 
 const ring = (frac, size, stroke, color) => {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
@@ -132,28 +132,19 @@ function vWoop() {
     const w = S.woop || {};
     return `<div class="stack">
       ${S.woop ? `<button class="link" id="wCancel" style="align-self:flex-start">Cancel</button>` : ""}
-      <div class="label sun">This week's WOOP</div>
+      <div class="label sun">Your WOOP</div>
       <h1>Wish, Outcome, Obstacle, Plan</h1>
-      <p class="mute" style="margin:0">Write these once a week. Each morning, a guided session helps you picture them with your eyes closed.</p>
+      <p class="mute" style="margin:0">A few words each. Keep the same wish until it's done or stops mattering. Each morning, the session helps you picture it with your eyes closed.</p>
       ${WOOP_FIELDS.map(([L, k, name, hint, ph], i) => `<div class="woopl"><div class="L ${i === 2 ? "ind" : ""}">${L}</div>
         <div class="field" style="flex:1"><label for="w_${k}">${name}</label><div class="sub" style="margin-top:-4px">${hint}</div>
         <textarea id="w_${k}" rows="2" placeholder="${esc(ph)}">${esc(w[k] || "")}</textarea></div></div>`).join("")}
-      <button class="btn sun" id="wSave">Save for this week</button>
+      <button class="btn sun" id="wSave">Save</button>
     </div>`;
   }
-  const w = S.woop, P = S.prefs;
-  return `<div class="stack">
-    <div class="label ind">Morning session</div>
-    <h1>Visualise your week</h1>
-    ${!S.seenWoopIntro ? `<div class="card"><h3>What is WOOP?</h3><p class="mute" style="margin:8px 0 0">Four steps from psychologist Gabriele Oettingen: picture your <b>Wish</b>, the best <b>Outcome</b>, the inner <b>Obstacle</b> that could stop you, and your <b>Plan</b> for it. Dreaming alone drains motivation. Adding the obstacle and plan turns it into action. <button class="link sun" id="introOk" style="padding:4px 0">Got it</button></p></div>` : ""}
-    <div class="card stack" style="gap:12px">
-      ${WOOP_FIELDS.map(([L, k, name], i) => `<div class="woopl"><div class="L ${i === 2 ? "ind" : ""}" style="width:32px;height:32px;font-size:16px">${L}</div><div style="flex:1"><div class="sub">${name}</div><div>${esc(w[k])}</div>
-        <div style="display:flex;gap:8px;margin-top:6px">
-          <button class="chip ${sub.recording === k ? "rec" : ""}" data-rec="${k}" ${sub.recording && sub.recording !== k ? "disabled" : ""}>${sub.recording === k ? "■ Stop" : RECS[k] ? "Re-record" : "● Record your voice"}</button>
-          ${RECS[k] && sub.recording !== k ? `<button class="chip" data-playrec="${k}">▶ Play</button>` : ""}</div></div></div>`).join("")}
-      <p class="sub" style="margin:0">Read each line aloud once. In guided sessions you'll hear your own voice for these.</p>
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="sub">${woopStale() ? "Set a week ago. Time for a fresh one?" : "Set " + niceDate(w.setOn)}</span><button class="link sun" id="wEdit">Edit</button></div>
-    </div>
+  const w = S.woop, P = S.prefs, nv = narrator() && NARR.voices.find(v => v.id === narrator());
+  if (sub.settings) return `<div class="stack">
+    <button class="link" id="setDone" style="align-self:flex-start">‹ Back</button>
+    <h1>Session settings</h1>
     <div class="field"><label>How to guide you</label><div class="chips">
       <button class="chip" data-pref="mode:voice" aria-pressed="${P.mode === "voice"}">Guided voice</button>
       <button class="chip" data-pref="mode:silent" aria-pressed="${P.mode === "silent"}">Silent timer</button></div></div>
@@ -164,14 +155,30 @@ function vWoop() {
       ${(NARR ? NARR.voices : []).map(v => `<button class="chip" data-pref="narrator:${v.id}" aria-pressed="${narrator() === v.id}">${esc(v.label)}</button>`).join("")}
       <button class="chip" data-pref="narrator:device" aria-pressed="${!narrator()}">iPhone voice</button>
       ${narrator() ? `<button class="chip" id="voiceTest">Test</button>` : ""}</div>
-      <div class="sub">${NARR ? "Natural voices, free and stored in the app. Your own WOOP lines play from your recordings, or the iPhone voice if you haven't recorded them." : "Natural voices are still being prepared. Using the iPhone voice for now."}</div></div>` : ""}
+      <div class="sub">${NARR ? "Free natural voices. Your own four lines use your recordings below, or the iPhone voice if you skip them." : "Natural voices are still being prepared. Using the iPhone voice for now."}</div></div>` : ""}
     ${P.mode === "voice" && !narrator() && window.speechSynthesis ? (() => { const en = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
       return en.length ? `<div class="field"><label for="voiceSel">Voice</label><div style="display:flex;gap:8px">
         <select id="voiceSel" style="flex:1;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;padding:0 10px;font-size:16px">${en.map(v => `<option ${voice && v.name === voice.name ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
         <button class="chip" id="voiceTest">Test</button></div><div class="sub">Premium and Enhanced voices sound best. Download them in Settings, Accessibility, Spoken Content, Voices.</div></div>` : ""; })() : ""}
-    <p class="sub" style="margin:0">This week: ${MED.styles[weekStyle()]} style. The wording changes every day. ${P.mode === "voice" ? "Turn your volume up." : "Soft chimes mark each stage."} Keep the screen on.</p>
+    <div class="field"><label>Your own voice <span class="mute" style="font-weight:400">(optional)</span></label>
+      <div class="sub" style="margin-top:-4px">Read each line aloud once and the session plays it back in your voice.</div></div>
+    <div class="card stack" style="gap:12px">
+      ${WOOP_FIELDS.map(([L, k, name], i) => `<div class="woopl"><div class="L ${i === 2 ? "ind" : ""}" style="width:32px;height:32px;font-size:16px">${L}</div><div style="flex:1"><div class="sub">${name}</div><div>${esc(w[k])}</div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="chip ${sub.recording === k ? "rec" : ""}" data-rec="${k}" ${sub.recording && sub.recording !== k ? "disabled" : ""}>${sub.recording === k ? "■ Stop" : RECS[k] ? "Re-record" : "● Record your voice"}</button>
+          ${RECS[k] && sub.recording !== k ? `<button class="chip" data-playrec="${k}">▶ Play</button>` : ""}</div></div></div>`).join("")}
+    </div>
+  </div>`;
+  return `<div class="stack">
+    <div class="label ind">Morning session</div>
+    <h1>Your WOOP</h1>
+    <div class="card stack" style="gap:12px">
+      ${WOOP_FIELDS.map(([L, k, name], i) => `<div class="woopl"><div class="L ${i === 2 ? "ind" : ""}" style="width:32px;height:32px;font-size:16px">${L}</div><div style="flex:1"><div class="sub">${name}</div><div>${esc(w[k])}</div></div></div>`).join("")}
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="sub">${woopStale() ? "Still the right wish?" : "Set " + niceDate(w.setOn)}</span><button class="link sun" id="wEdit">Edit</button></div>
+    </div>
     <button class="btn ind" id="medStart">${IC.play}&nbsp; Begin session</button>
-    <a href="https://claude.ai/artifact/F1cpNLnJeaDABzRyWmoHH3" class="sub" style="text-align:center;color:var(--mute)">Why this works: the research ›</a>
+    <button class="link" id="setOpen" style="align-self:center;color:var(--mute)">${P.len} min · ${P.mode === "voice" ? (nv ? esc(nv.label) : "iPhone voice") : "Silent timer"} · Settings ›</button>
+    <a href="https://claude.ai/artifact/F1cpNLnJeaDABzRyWmoHH3" class="sub" style="text-align:center;color:var(--mute)">How WOOP works: the research ›</a>
   </div>`;
 }
 
@@ -406,12 +413,14 @@ document.addEventListener("click", e => {
   if (b.dataset.go) { go(b.dataset.go); return; }
   switch (b.id) {
     case "introOk": S.seenWoopIntro = true; save(); render(); return;
+    case "setOpen": sub = {settings: true}; render(); window.scrollTo(0, 0); return;
+    case "setDone": sub = {}; render(); return;
     case "wEdit": sub = {editWoop: true}; render(); return;
     case "wCancel": sub = {}; render(); return;
     case "wSave": {
       const w = {}; for (const [, k] of WOOP_FIELDS) { w[k] = val("w_" + k); if (!w[k]) { toast("Fill in all four"); return; } }
       if (S.woop) for (const [, k] of WOOP_FIELDS) if (S.woop[k] !== w[k] && RECS[k]) { URL.revokeObjectURL(RECS[k]); delete RECS[k]; idbDo("readwrite", st => st.delete(k)).catch(() => {}); }
-      w.setOn = today(); S.woop = w; S.woops.push(Object.assign({date: today()}, w)); save(); sub = {}; render(); toast("Saved for this week"); return;
+      w.setOn = today(); S.woop = w; S.woops.push(Object.assign({date: today()}, w)); save(); sub = {}; render(); toast("Saved"); return;
     }
     case "medStart": startMed(); return;
     case "voiceTest": { stopVoice(); const url = clipUrl("Close your eyes, and breathe in slowly.");

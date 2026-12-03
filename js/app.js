@@ -43,8 +43,11 @@ function load() {
   try { const r = localStorage.getItem("memento"); if (r) S = Object.assign(JSON.parse(JSON.stringify(EMPTY)), JSON.parse(r)); } catch (e) {}
   if (!S.woop && S.woops.length) { const w = S.woops[S.woops.length - 1]; S.woop = {wish: w.wish, outcome: w.outcome, obstacle: w.obstacle, plan: w.plan, setOn: w.date}; }
   if (!S.lessonStart) S.lessonStart = S.start || today();
+  if (!S.dayReset1) resetDays(); // one-time reset Chris asked for on 2026-12-03
   S.v = 2; save();
 }
+/* Day count restarts: keep the habits, clear the ticks; day 1 begins at the next completed tick. */
+function resetDays() { S.start = null; S.habits.forEach(h => h.log = {}); S.evidence = S.evidence.filter(e => !/^Kept: /.test(e.text)); S.dayReset1 = true; }
 function save() { try { localStorage.setItem("memento", JSON.stringify(S)); } catch (e) {} }
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 1800); }
 
@@ -213,7 +216,8 @@ function vHabits() {
     </div>`).join("")}
     ${!S.habits.length && sub.edit === undefined ? `<div class="card"><p class="mute" style="margin:0">No habits yet. Link a new action to something you already do every day.</p></div>` : ""}
     ${form}
-    ${sub.edit === undefined ? `<button class="btn ghost" id="hNew">+ New if-then plan</button>` : ""}
+    ${sub.edit === undefined ? `<button class="btn ghost" id="hNew">+ New if-then plan</button>
+      <button class="link" id="dayReset" style="align-self:center">${sub.confirmReset ? "Tap again to restart from day 1" : "Restart day count"}</button>` : ""}
   </div>`;
 }
 
@@ -323,6 +327,8 @@ document.addEventListener("click", e => {
       b.textContent = R.paused ? "Resume" : "Pause"; document.querySelector(".med").classList.toggle("paused", R.paused); return;
     }
     case "medStop": finishMed(false); return;
+    case "dayReset": if (!sub.confirmReset) { sub.confirmReset = true; render(); return; }
+      resetDays(); save(); sub = {}; render(); toast("Day count restarted"); return;
     case "hNew": sub = {edit: ""}; render(); document.getElementById("hCue").focus(); return;
     case "hCancel": sub = {}; render(); return;
     case "hDel": S.habits = S.habits.filter(h => h.id !== sub.edit); save(); sub = {}; render(); toast("Habit removed"); return;
@@ -330,7 +336,7 @@ document.addEventListener("click", e => {
       const cue = val("hCue").replace(/^if\s+/i, ""), action = val("hAct").replace(/^then\s+(i\s+will\s+)?/i, "");
       if (!cue || !action) { toast("Fill in both parts"); return; }
       const h = S.habits.find(x => x.id === sub.edit);
-      if (h) { h.cue = cue; h.action = action; } else { S.habits.push({id: uid(), cue, action, log: {}}); if (!S.start) S.start = today(); }
+      if (h) { h.cue = cue; h.action = action; } else S.habits.push({id: uid(), cue, action, log: {}});
       save(); sub = {}; render(); toast("Saved"); return;
     }
     case "idSave": { const t = val("idIn").replace(/^(i'm becoming )?someone who\s*/i, ""); if (!t) return; S.identity = t; save(); sub = {}; render(); return; }
@@ -346,6 +352,7 @@ document.addEventListener("click", e => {
     const h = S.habits.find(x => x.id === b.dataset.tog), d = b.dataset.d, cur = h.log[d];
     const next = !cur ? "done" : cur === "done" ? "rest" : "";
     if (next) h.log[d] = next; else delete h.log[d];
+    if (next === "done" && (!S.start || d < S.start)) S.start = d;
     if (next === "done") S.evidence.push({date: d, text: "Kept: " + h.action});
     if (cur === "done") { const i = S.evidence.map(x => x.text + x.date).lastIndexOf("Kept: " + h.action + d); if (i >= 0) S.evidence.splice(i, 1); }
     save(); render(); return;
